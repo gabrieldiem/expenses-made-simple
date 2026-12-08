@@ -2,8 +2,8 @@ import type { Messages } from './en';
 
 /** Spanish (Argentina, voseo). Must provide exactly the keys in `en.ts`. */
 export const es: Messages = {
-  brand: 'Gastos',
-  brand_rest: 'simples',
+  brand: 'Expenses',
+  brand_rest: 'made simple',
   nav_main: 'Principal',
   nav_overview: 'Resumen',
   nav_transactions: 'Movimientos',
