@@ -342,14 +342,150 @@
 
 .resRow {
   display: grid;
-  grid-template-columns: 24px 56px minmax(0, 1fr) minmax(0, 1fr) 130px 100px;
-  gap: 12px;
+  grid-template-areas:
+    'check date desc amount'
+    '. . detail detail';
+  grid-template-columns: 24px 56px minmax(0, 1fr) auto;
+  gap: 4px 12px;
   align-items: center;
-  min-height: 48px;
-  padding: 0 8px;
+  padding: 9px 8px;
   border-radius: 11px;
   animation: rise 0.5s var(--ease) both;
   animation-delay: calc(min(var(--i), 30) * 60ms);
+}
+
+.resRow + .resRow {
+  border-top: 1px solid var(--grid);
+}
+
+.rowCheck {
+  grid-area: check;
+}
+
+.rowDate {
+  grid-area: date;
+  font-size: 12.5px;
+}
+
+.rowDesc {
+  grid-area: desc;
+}
+
+.rowAmount {
+  grid-area: amount;
+  font-weight: 550;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.rowDetail {
+  display: flex;
+  flex-wrap: wrap;
+  grid-area: detail;
+  gap: 6px 12px;
+  align-items: center;
+  min-width: 0;
+}
+
+.categoryPick {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  padding: 2px 4px 2px 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-2);
+}
+
+.categoryPick select {
+  min-height: 28px;
+  padding: 0 2px;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.installment {
+  font-size: 12.5px;
+  color: var(--accent);
+}
+
+.viewSwitch {
+  margin-bottom: 10px;
+}
+
+.modelTableWrap {
+  max-height: 460px;
+  overflow: auto;
+}
+
+.modelTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.modelTable th {
+  position: sticky;
+  top: 0;
+  padding: 6px 8px;
+  font-weight: 600;
+  text-align: left;
+  background: var(--surface);
+  border-bottom: 1px solid var(--grid);
+}
+
+.modelTable td {
+  padding: 5px 8px;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--grid);
+}
+
+.modelTable td.num {
+  text-align: right;
+}
+
+.leftOut td {
+  color: var(--ink-3);
+  text-decoration: line-through;
+}
+
+.ask {
+  margin-top: 16px;
+}
+
+.ask textarea {
+  margin-top: 10px;
+  resize: vertical;
+}
+
+.askIcon {
+  margin-right: 6px;
+  vertical-align: -2px;
+}
+
+.remember {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 40px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.askActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.askHint {
+  font-size: 12.5px;
+  color: var(--ink-2);
 }
 
 .resRow:hover {
@@ -491,13 +627,11 @@
   }
 
   .resRow {
-    grid-template-columns: 24px minmax(0, 1fr) 90px;
-  }
-
-  .resRow > :nth-child(2),
-  .resRow > :nth-child(4),
-  .resRow > :nth-child(5) {
-    display: none;
+    grid-template-areas:
+      'check desc amount'
+      '. date date'
+      '. detail detail';
+    grid-template-columns: 24px minmax(0, 1fr) auto;
   }
 }
 

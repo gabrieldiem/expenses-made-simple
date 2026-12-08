@@ -129,6 +129,10 @@ export type ImportRow = {
   category: string;
   confidence: number;
   reason: string;
+  kind: 'purchase' | 'installment';
+  /** For an installment: which of how many, how many are left, and about what the purchase
+   * comes to (the api's sum). */
+  installment: { number: number; count: number; left: number; total_minor: number } | null;
 };
 export type StatementImport = {
   id: string;

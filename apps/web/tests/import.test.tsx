@@ -17,6 +17,8 @@ const row = (index: number, overrides: object) => ({
   category: 'groceries',
   confidence: 100,
   reason: '',
+  kind: 'purchase',
+  installment: null,
   ...overrides,
 });
 
@@ -44,6 +46,15 @@ function anImport(overrides: Partial<StatementImport>): StatementImport {
         reason: 'A code editor.',
       }),
       row(2, { match: 'duplicate' }),
+      row(3, {
+        descriptor: 'ZARA ALTO PALERMO C.02/06',
+        amount_minor: 3_166_667,
+        match: 'ai',
+        name: 'Zara',
+        category: 'shopping',
+        kind: 'installment',
+        installment: { number: 2, count: 6, left: 4, total_minor: 19_000_002 },
+      }),
     ],
     added_count: 0,
     notice: null,
@@ -77,7 +88,16 @@ describe('import', () => {
     expect(await screen.findByText('From memory')).toBeInTheDocument();
     expect(screen.getByText('AI guess 93%')).toBeInTheDocument();
     expect(screen.getByText('Already added')).toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: 'COTO CICSA SUC 112' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('radio', { name: 'Raw' }));
     expect(screen.getByText(/\| 02\/12 \| COTO CICSA SUC 112/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Installment 2 of 6 · 4 to go · whole purchase ≈ \$ 190\.000/),
+    ).toBeInTheDocument();
+    await userEvent.selectOptions(
+      screen.getByLabelText('Category for CURSOR, AI POWERED IDE'),
+      'shopping',
+    );
     expect(screen.getByText(/got only the text of the PDF/)).toBeInTheDocument();
     expect(screen.getByText('Left out: payments (1)')).toBeInTheDocument();
     expect(screen.getByText(/US\$ 0\.0016/)).toBeInTheDocument();
@@ -86,7 +106,11 @@ describe('import', () => {
     await userEvent.selectOptions(screen.getByLabelText('Paid with'), 'p1');
     await userEvent.click(screen.getByRole('button', { name: 'Add to my spending' }));
     const call = fetchMock.mock.calls.find(([url]) => url === '/api/imports/i1/add');
-    expect(JSON.parse(String(call?.[1]?.body))).toEqual({ skip: [1], payment_method_id: 'p1' });
+    expect(JSON.parse(String(call?.[1]?.body))).toEqual({
+      skip: [1],
+      payment_method_id: 'p1',
+      categories: { 1: 'shopping' },
+    });
   });
 
   it('explains a failure and points to the AI settings when the key is the problem', async () => {
@@ -128,6 +152,31 @@ describe('import', () => {
       'X-File-Name': 'resumen%20dic.pdf',
     });
     expect(await screen.findByText('Reading the statement…')).toBeInTheDocument();
+  });
+});
+
+describe('asking the AI again', () => {
+  it('sends the note to guess categories again, and can keep it as a rule', async () => {
+    const fetchMock = mockApi({
+      ...BASE,
+      'GET /api/imports/i1': [200, anImport({})],
+      'POST /api/imports/i1/recategorize': [200, anImport({})],
+    });
+    renderApp('/import?id=i1');
+    const note = await screen.findByRole('textbox', { name: 'Not quite right? Tell the AI' });
+    await userEvent.type(note, 'Cursor is a subscription');
+    await userEvent.click(screen.getByLabelText('Keep it as a rule for next time'));
+    await userEvent.click(screen.getByRole('button', { name: 'Guess categories again' }));
+    await waitFor(() =>
+      expect(fetchMock.mock.calls.some(([url]) => url === '/api/imports/i1/recategorize')).toBe(
+        true,
+      ),
+    );
+    const call = fetchMock.mock.calls.find(([url]) => url === '/api/imports/i1/recategorize');
+    expect(JSON.parse(String(call?.[1]?.body))).toEqual({
+      note: 'Cursor is a subscription',
+      remember: true,
+    });
   });
 });
 

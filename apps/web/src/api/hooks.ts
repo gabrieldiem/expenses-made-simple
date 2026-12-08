@@ -270,13 +270,14 @@ export function useUploadStatement() {
   const client = useQueryClient();
   return useMutation({
     mutationKey: uploadKey,
-    mutationFn: ({ file, password }: { file: File; password?: string }) =>
+    mutationFn: ({ file, password, note }: { file: File; password?: string; note?: string }) =>
       apiRequest<StatementImport>('/imports', {
         method: 'POST',
         file,
         headers: {
           'X-File-Name': encodeURIComponent(file.name),
           ...(password ? { 'X-File-Password': encodeURIComponent(password) } : {}),
+          ...(note ? { 'X-Read-Note': encodeURIComponent(note) } : {}),
         },
       }),
     onSuccess: (item) => {
@@ -294,16 +295,38 @@ export function useAddImport() {
       id,
       skip,
       paymentMethodId,
+      categories,
     }: {
       id: string;
       skip: number[];
       paymentMethodId: string | null;
+      categories: Record<number, string>;
     }) =>
       apiRequest<{ added: number }>(`/imports/${id}/add`, {
         method: 'POST',
-        body: { skip, payment_method_id: paymentMethodId },
+        body: { skip, payment_method_id: paymentMethodId, categories },
       }),
     onSuccess: () => invalidateSpending(client),
+  });
+}
+
+/** Guess the import's merchants and categories again, with what the person said was off. */
+export function useRecategorize() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, note, remember }: { id: string; note: string; remember: boolean }) =>
+      apiRequest<StatementImport>(`/imports/${id}/recategorize`, {
+        method: 'POST',
+        body: { note, remember },
+      }),
+    onSuccess: (item, { remember }) => {
+      client.setQueryData(['imports', item.id], item);
+      void client.invalidateQueries({ queryKey: ['ai', 'usage'] });
+      if (remember) {
+        void client.invalidateQueries({ queryKey: ['rules'] });
+        void client.invalidateQueries({ queryKey: ['prompt'] });
+      }
+    },
   });
 }
 

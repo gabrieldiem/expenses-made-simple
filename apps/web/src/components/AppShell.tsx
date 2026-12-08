@@ -57,15 +57,18 @@ export function AppShell() {
 
   const openAddExpense = useCallback(() => setAdding(true), [setAdding]);
   const startImport = useCallback(
-    (file: File, password?: string) => {
+    (file: File, options: { password?: string; note?: string } = {}) => {
       navigate('/import');
-      upload(password ? { file, password } : { file }, {
-        onSuccess: (item) => {
-          holdFile(item.id, file);
-          navigate(`/import?id=${item.id}`);
+      upload(
+        { file, ...options },
+        {
+          onSuccess: (item) => {
+            holdFile(item.id, file);
+            navigate(`/import?id=${item.id}`);
+          },
+          onError: (error) => toast(t(errorMessageKey(error))),
         },
-        onError: (error) => toast(t(errorMessageKey(error))),
-      });
+      );
     },
     [navigate, upload, toast, t],
   );
@@ -135,7 +138,7 @@ export function AppShell() {
           </div>
         </main>
         {adding && <AddExpenseSheet onClose={() => setAdding(false)} />}
-        <DropOverlay onFile={startImport} />
+        <DropOverlay onFile={(file) => startImport(file)} />
       </div>
     </ShellContext.Provider>
   );
