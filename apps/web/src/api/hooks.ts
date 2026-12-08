@@ -8,6 +8,7 @@ import type {
   AiUsage,
   AuthOptions,
   Catalog,
+  CategoryItem,
   DevLoginBody,
   ImportSummary,
   Me,
@@ -113,6 +114,49 @@ export function useDeleteMe() {
 }
 
 export const exportUrl = (format: 'json' | 'csv') => `/api/me/export?format=${format}`;
+
+/** Every category they can file under: the built-in ones, then their own. */
+export function useCategories() {
+  return useQuery({
+    queryKey: ['categories'],
+    queryFn: ({ signal }) => apiRequest<CategoryItem[]>('/categories', { signal }),
+  });
+}
+
+function useCategoriesChanged() {
+  const client = useQueryClient();
+  return () => {
+    for (const key of ['categories', 'overview', 'transactions', 'memory', 'prompt']) {
+      void client.invalidateQueries({ queryKey: [key] });
+    }
+  };
+}
+
+export function useAddCategory() {
+  const changed = useCategoriesChanged();
+  return useMutation({
+    mutationFn: (body: { name: string; color?: number }) =>
+      apiRequest<CategoryItem>('/categories', { method: 'POST', body }),
+    onSuccess: changed,
+  });
+}
+
+export function useChangeCategory() {
+  const changed = useCategoriesChanged();
+  return useMutation({
+    mutationFn: ({ id, ...body }: { id: string; name?: string; color?: number }) =>
+      apiRequest<CategoryItem>(`/categories/${id}`, { method: 'PATCH', body }),
+    onSuccess: changed,
+  });
+}
+
+export function useRemoveCategory() {
+  const changed = useCategoriesChanged();
+  return useMutation({
+    mutationFn: (id: string) => apiRequest<null>(`/categories/${id}`, { method: 'DELETE' }),
+    onSuccess: changed,
+  });
+}
 
 export function useCatalog() {
   return useQuery({
@@ -259,8 +303,11 @@ export function useImport(id: string | null) {
     queryKey: ['imports', id],
     queryFn: ({ signal }) => apiRequest<StatementImport>(`/imports/${id}`, { signal }),
     enabled: id !== null,
-    refetchInterval: (query) =>
-      query.state.data && STILL_READING.includes(query.state.data.status) ? 1200 : false,
+    refetchInterval: (query) => {
+      const item = query.state.data;
+      if (!item) return false;
+      return STILL_READING.includes(item.status) || item.assistant.busy ? 1200 : false;
+    },
   });
 }
 
@@ -311,22 +358,73 @@ export function useAddImport() {
 }
 
 /** Guess the import's merchants and categories again, with what the person said was off. */
-export function useRecategorize() {
+/** After a change to an import: show its new state, and refresh what the change may have
+ * taught (merchant memory, categories, cards, rules, the prompts that list them). */
+function useImportChanged() {
+  const client = useQueryClient();
+  return (item: StatementImport) => {
+    client.setQueryData(['imports', item.id], item);
+    for (const key of ['memory', 'categories', 'payment-methods', 'rules', 'prompt']) {
+      void client.invalidateQueries({ queryKey: [key] });
+    }
+  };
+}
+
+export type RowChanges = {
+  category?: string;
+  merchant_name?: string;
+  included?: boolean;
+  note?: string;
+};
+
+export function useChangeImportRow() {
+  const changed = useImportChanged();
+  return useMutation({
+    mutationFn: ({ id, index, changes }: { id: string; index: number; changes: RowChanges }) =>
+      apiRequest<StatementImport>(`/imports/${id}/rows/${index}`, {
+        method: 'PATCH',
+        body: changes,
+      }),
+    onSuccess: changed,
+  });
+}
+
+export function useChooseImportMethod() {
+  const changed = useImportChanged();
+  return useMutation({
+    mutationFn: ({ id, methodId }: { id: string; methodId: string | null }) =>
+      apiRequest<StatementImport>(`/imports/${id}/payment-method`, {
+        method: 'PUT',
+        body: { payment_method_id: methodId },
+      }),
+    onSuccess: changed,
+  });
+}
+
+/** Say something to the assistant (or nothing, for a fresh look). It answers in the
+ * background; useImport polls until it's done. */
+export function useAskAssistant() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, note, remember }: { id: string; note: string; remember: boolean }) =>
-      apiRequest<StatementImport>(`/imports/${id}/recategorize`, {
+    mutationFn: ({ id, message }: { id: string; message: string }) =>
+      apiRequest<StatementImport>(`/imports/${id}/assistant`, {
         method: 'POST',
-        body: { note, remember },
+        body: { message },
       }),
-    onSuccess: (item, { remember }) => {
-      client.setQueryData(['imports', item.id], item);
-      void client.invalidateQueries({ queryKey: ['ai', 'usage'] });
-      if (remember) {
-        void client.invalidateQueries({ queryKey: ['rules'] });
-        void client.invalidateQueries({ queryKey: ['prompt'] });
-      }
-    },
+    onSuccess: (item) => client.setQueryData(['imports', item.id], item),
+  });
+}
+
+/** Carry out the proposed actions kept; none dismisses the proposal. */
+export function useApplyProposal() {
+  const changed = useImportChanged();
+  return useMutation({
+    mutationFn: ({ id, proposal, actions }: { id: string; proposal: string; actions: string[] }) =>
+      apiRequest<StatementImport>(`/imports/${id}/assistant/proposals/${proposal}`, {
+        method: 'POST',
+        body: { actions },
+      }),
+    onSuccess: changed,
   });
 }
 

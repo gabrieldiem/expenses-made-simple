@@ -6,13 +6,12 @@ import { useMergeMerchant, usePatchMerchant, useRemoveLogo, useUploadLogo } from
 import type { Merchant } from '../../api/types';
 import { Avatar } from '../../components/Bits';
 import { Button } from '../../components/Button';
-import { categoryColor, categoryOrder } from '../../components/categoryColor';
+import { categoryColor, categoryLabel, categoryOrder } from '../../components/categoryColor';
 import { cx } from '../../components/cx';
 import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/toast';
 import ui from '../../components/ui.module.css';
 import { useI18n } from '../../i18n/context';
-import { categoryKey } from '../../i18n/format';
 import styles from './Merchants.module.css';
 
 const EMOJIS = ['🛒', '💊', '☕', '🍔', '🍕', '🚕', '⛽', '🎬', '🎮', '📦', '💡', '🏠', '✈️', '👕'];
@@ -156,7 +155,7 @@ export function MerchantSheet({ merchant, others, onClose }: Props) {
               onClick={() => setCategory(id)}
             >
               <i className="swatch" style={{ background: categoryColor(id) }} aria-hidden="true" />
-              {t(categoryKey(id))}
+              {categoryLabel(id, t)}
             </button>
           ))}
         </div>

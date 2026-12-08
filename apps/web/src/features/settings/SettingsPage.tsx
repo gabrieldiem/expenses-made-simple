@@ -5,11 +5,14 @@ import { useParams } from 'react-router';
 import { errorMessageKey } from '../../api/errors';
 import {
   exportUrl,
+  useAddCategory,
   useAddPaymentMethod,
   useAddRule,
   useAiSettings,
   useAiUsage,
   useCatalog,
+  useCategories,
+  useChangeCategory,
   useCheckAi,
   useChooseAi,
   useDeleteMe,
@@ -20,6 +23,7 @@ import {
   usePrompt,
   usePutRate,
   useRates,
+  useRemoveCategory,
   useRemovePaymentMethod,
   useRemoveRule,
   useRules,
@@ -29,6 +33,7 @@ import {
 import type {
   AiSettings,
   Catalog,
+  CategoryItem,
   Me,
   MeUpdate,
   PromptKind,
@@ -36,6 +41,7 @@ import type {
   UsageTotals,
 } from '../../api/types';
 import { Button } from '../../components/Button';
+import { categoryLabel } from '../../components/categoryColor';
 import { cx } from '../../components/cx';
 import { LoadingBlock } from '../../components/QueryState';
 import { Segmented } from '../../components/Segmented';
@@ -77,6 +83,7 @@ export function SettingsPage() {
           <UsageCard />
           <RulesCard />
           <CardsCard />
+          <CategoriesCard />
           <DataCard me={me} />
         </div>
         <PromptCard />
@@ -768,6 +775,104 @@ function CardsCard() {
   );
 }
 
+const SLOTS = [1, 2, 3, 4, 5, 6, 7, 8];
+
+/** One category of theirs: rename it, give it another of the chart colors, or delete it
+ * (asked twice: its merchants become Unsorted). */
+function OwnCategoryRow({ category }: { category: CategoryItem }) {
+  const { t } = useI18n();
+  const change = useChangeCategory();
+  const remove = useRemoveCategory();
+  const [name, setName] = useState(category.name ?? '');
+  const [confirming, setConfirming] = useState(false);
+  const next = SLOTS[(SLOTS.indexOf(category.color) + 1) % SLOTS.length] ?? 1;
+  return (
+    <div className={styles.rule}>
+      <button
+        type="button"
+        className={styles.swatchButton}
+        aria-label={t('set_categories_color', { name: category.name ?? '' })}
+        onClick={() => change.mutate({ id: category.id, color: next })}
+      >
+        <i className="swatch" style={{ background: `var(--c${category.color})` }} />
+      </button>
+      <input
+        className={styles.inlineName}
+        value={name}
+        maxLength={40}
+        aria-label={t('set_categories_rename', { name: category.name ?? '' })}
+        onChange={(event) => setName(event.target.value)}
+        onBlur={() => {
+          if (name.trim() && name.trim() !== category.name)
+            change.mutate({ id: category.id, name: name.trim() });
+          else setName(category.name ?? '');
+        }}
+      />
+      {confirming ? (
+        <Button size="small" variant="danger" onClick={() => remove.mutate(category.id)}>
+          {t('set_categories_delete')}
+        </Button>
+      ) : (
+        <button
+          type="button"
+          className={styles.remove}
+          aria-label={`${t('remove')} ${category.name ?? ''}`}
+          onClick={() => setConfirming(true)}
+        >
+          ×
+        </button>
+      )}
+    </div>
+  );
+}
+
+function CategoriesCard() {
+  const { t } = useI18n();
+  const categories = useCategories().data ?? [];
+  const add = useAddCategory();
+  const [name, setName] = useState('');
+  const own = categories.filter((c) => c.own);
+  const builtIn = categories.filter((c) => !c.own);
+  return (
+    <Section id="categories" title="set_categories" sub="set_categories_sub" index={6}>
+      <p className={styles.help}>
+        {t('set_categories_built_in', {
+          list: builtIn.map((c) => categoryLabel(c.id, t)).join(', '),
+        })}
+      </p>
+      <div style={{ marginTop: 10 }}>
+        {own.map((c) => (
+          <OwnCategoryRow key={`${c.id}-${c.name}`} category={c} />
+        ))}
+      </div>
+      <form
+        className={styles.row}
+        style={{ marginTop: 8 }}
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (name.trim()) add.mutate({ name: name.trim() }, { onSuccess: () => setName('') });
+        }}
+      >
+        <input
+          className={ui.input}
+          style={{ flex: 1, minWidth: 160 }}
+          maxLength={40}
+          placeholder={t('set_categories_name')}
+          aria-label={t('set_categories_name')}
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+        />
+        <Button type="submit" disabled={!name.trim()}>
+          {t('set_categories_add')}
+        </Button>
+      </form>
+      {add.isError && (
+        <p className={cx(styles.status, styles.bad)}>{t(errorMessageKey(add.error))}</p>
+      )}
+    </Section>
+  );
+}
+
 function DataCard({ me }: { me: Me }) {
   const { t } = useI18n();
   const [theme, toggle] = useTheme();
@@ -775,7 +880,7 @@ function DataCard({ me }: { me: Me }) {
   const remove = useDeleteMe();
   const [confirm, setConfirm] = useState('');
   return (
-    <Section id="data" title="set_data" sub="set_data_sub" index={6}>
+    <Section id="data" title="set_data" sub="set_data_sub" index={7}>
       <div className={styles.row} style={{ marginTop: 10 }}>
         <a className={ui.button} href={exportUrl('json')} download>
           <Download aria-hidden="true" />
@@ -853,6 +958,7 @@ function PromptCard() {
           options={[
             { value: 'reading', label: t('prompt_reading') },
             { value: 'merchant', label: t('prompt_merchant') },
+            { value: 'assistant', label: t('prompt_assistant') },
           ]}
         />
       </div>

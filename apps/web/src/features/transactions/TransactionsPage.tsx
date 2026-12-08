@@ -5,13 +5,13 @@ import { useSearchParams } from 'react-router';
 import { useChangeTransaction, useDeleteTransaction, useTransactions } from '../../api/hooks';
 import type { Transaction, TransactionList } from '../../api/types';
 import { Avatar, TrustBadge } from '../../components/Bits';
-import { categoryColor, categoryOrder } from '../../components/categoryColor';
+import { categoryColor, categoryLabel, categoryOrder } from '../../components/categoryColor';
 import { cx } from '../../components/cx';
 import { QueryState } from '../../components/QueryState';
 import { useToast } from '../../components/toast';
 import ui from '../../components/ui.module.css';
 import { useI18n } from '../../i18n/context';
-import { categoryKey, formatDay, formatMoney, monthName } from '../../i18n/format';
+import { formatDay, formatMoney, monthName } from '../../i18n/format';
 import { usePeriod } from '../period';
 import styles from './Transactions.module.css';
 
@@ -88,7 +88,7 @@ function TransactionsView({ data }: { data: TransactionList }) {
                   aria-hidden="true"
                 />
               )}
-              {id === 'all' ? t('tx_all') : t(categoryKey(id))}
+              {id === 'all' ? t('tx_all') : categoryLabel(id, t)}
             </button>
           ))}
         </div>
@@ -162,7 +162,7 @@ function Row({ item, index, currency }: { item: Transaction; index: number; curr
           {item.category === 'unsorted' && <option value="unsorted">{t('cat_unsorted')}</option>}
           {categoryOrder().map((id) => (
             <option key={id} value={id}>
-              {t(categoryKey(id))}
+              {categoryLabel(id, t)}
             </option>
           ))}
         </select>

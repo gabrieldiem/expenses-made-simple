@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router';
 
 import type { Overview } from '../../api/types';
 import { Avatar, CategoryTag } from '../../components/Bits';
-import { categoryColor } from '../../components/categoryColor';
+import { categoryColor, categoryLabel } from '../../components/categoryColor';
 import { cx } from '../../components/cx';
 import ui from '../../components/ui.module.css';
 import { ChartTable } from '../../charts/ChartTable';
@@ -13,14 +13,7 @@ import { StackedMonths } from '../../charts/StackedMonths';
 import { WeekBars } from '../../charts/WeekBars';
 import { useI18n } from '../../i18n/context';
 import type { MessageKey } from '../../i18n/en';
-import {
-  categoryKey,
-  daysBetween,
-  formatDay,
-  formatMoney,
-  monthName,
-  weekdayNames,
-} from '../../i18n/format';
+import { daysBetween, formatDay, formatMoney, monthName, weekdayNames } from '../../i18n/format';
 import { usePeriod } from '../period';
 import styles from './Overview.module.css';
 import { useMoney } from './useMoney';
@@ -211,7 +204,7 @@ export function CategoriesCard({ data }: CardProps) {
     );
   const segments: DonutSegment[] = shares.map((c) => ({
     id: c.category,
-    label: t(categoryKey(c.category)),
+    label: categoryLabel(c.category, t),
     color: categoryColor(c.category),
     value: c.value,
     display: money.compact(c.value),
@@ -250,7 +243,7 @@ export function CategoriesCard({ data }: CardProps) {
               onFocus={() => setLit(c.category)}
               onClick={() => open(c.category)}
               data-tip={[
-                t(categoryKey(c.category)),
+                categoryLabel(c.category, t),
                 `${t('cats_share')}\t${Math.round((c.value / (data.total || 1)) * 100)}%`,
                 previous
                   ? `${t('cats_previous', { month: previous })}\t${money.full(c.previous_value)}`
@@ -266,7 +259,7 @@ export function CategoriesCard({ data }: CardProps) {
                   style={{ background: categoryColor(c.category) }}
                   aria-hidden="true"
                 />
-                {t(categoryKey(c.category))}
+                {categoryLabel(c.category, t)}
               </span>
               <span>
                 <i
@@ -304,14 +297,14 @@ export function HistoryCard({ data }: CardProps) {
       id,
       value: m.by_category[id] ?? 0,
       color: categoryColor(id),
-      label: t(categoryKey(id)),
+      label: categoryLabel(id, t),
     })),
     tip: [
       `${monthName(m.month, lang)} · ${money.full(m.total)}`,
       ...order
         .filter((id) => m.by_category[id])
         .sort((a, b) => (m.by_category[b] ?? 0) - (m.by_category[a] ?? 0))
-        .map((id) => `${t(categoryKey(id))}\t${money.full(m.by_category[id] ?? 0)}`),
+        .map((id) => `${categoryLabel(id, t)}\t${money.full(m.by_category[id] ?? 0)}`),
     ].join('\n'),
   }));
   return (
@@ -327,13 +320,13 @@ export function HistoryCard({ data }: CardProps) {
         {order.map((id) => (
           <span key={id}>
             <i className="swatch" style={{ background: categoryColor(id) }} />
-            {t(categoryKey(id))}
+            {categoryLabel(id, t)}
           </span>
         ))}
       </div>
       <ChartTable
         caption={t('hist_title')}
-        headers={['', ...order.map((id) => t(categoryKey(id)))]}
+        headers={['', ...order.map((id) => categoryLabel(id, t))]}
         rows={data.history.map((m) => [
           monthName(m.month, lang),
           ...order.map((id) => money.full(m.by_category[id] ?? 0)),

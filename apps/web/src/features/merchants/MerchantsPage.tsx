@@ -5,13 +5,13 @@ import { useConfirmMerchant, useMemory } from '../../api/hooks';
 import type { Memory, Merchant } from '../../api/types';
 import { Avatar, CategoryTag, TrustBadge } from '../../components/Bits';
 import { Button } from '../../components/Button';
-import { categoryColor, categoryOrder } from '../../components/categoryColor';
+import { categoryColor, categoryLabel, categoryOrder } from '../../components/categoryColor';
 import { cx } from '../../components/cx';
 import { QueryState } from '../../components/QueryState';
 import { useToast } from '../../components/toast';
 import ui from '../../components/ui.module.css';
 import { useI18n } from '../../i18n/context';
-import { categoryKey, formatMoney } from '../../i18n/format';
+import { formatMoney } from '../../i18n/format';
 import { MerchantSheet } from './MerchantSheet';
 import styles from './Merchants.module.css';
 
@@ -248,7 +248,7 @@ function ReviewCard({
             onClick={() => setCategory(id)}
           >
             <i className="swatch" style={{ background: categoryColor(id) }} aria-hidden="true" />
-            {t(categoryKey(id))}
+            {categoryLabel(id, t)}
           </button>
         ))}
       </div>

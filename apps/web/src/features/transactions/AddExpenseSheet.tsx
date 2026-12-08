@@ -10,14 +10,14 @@ import {
   useRates,
 } from '../../api/hooks';
 import { Button } from '../../components/Button';
-import { categoryColor, categoryOrder } from '../../components/categoryColor';
+import { categoryColor, categoryLabel, categoryOrder } from '../../components/categoryColor';
 import { cx } from '../../components/cx';
 import { Segmented } from '../../components/Segmented';
 import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/toast';
 import ui from '../../components/ui.module.css';
 import { useI18n } from '../../i18n/context';
-import { categoryKey, currencySymbol, formatMoney, parseAmount, todayIso } from '../../i18n/format';
+import { currencySymbol, formatMoney, parseAmount, todayIso } from '../../i18n/format';
 import type { NumberFormat } from '../../i18n/translate';
 import styles from './Transactions.module.css';
 
@@ -138,7 +138,7 @@ export function AddExpenseSheet({ onClose }: { onClose: () => void }) {
               onClick={() => setCategory(id)}
             >
               <i className="swatch" style={{ background: categoryColor(id) }} aria-hidden="true" />
-              {t(categoryKey(id))}
+              {categoryLabel(id, t)}
             </button>
           ))}
         </div>

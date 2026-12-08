@@ -36,7 +36,7 @@ npm run e2e          # playwright test (needs the dev stack and the demo account
 ## Rules
 
 - **Never compute money.** Totals, comparisons, conversions, recurring charges and insights come from the api. The web formats and draws what it gets. The one exception is the hint under the amount in Add expense, which is labeled approximate.
-- **Colors follow the entity, never its rank.** Category colors come from the api's catalog (`registerCategories`), slots `--c1`…`--c8` in a fixed order; Unsorted is the neutral `--c0`. Don't add a ninth category color.
+- **Colors follow the entity, never its rank.** Category colors come from the person's categories (`registerCategories`, from `/api/categories`; the catalog until it loads), slots `--c1`…`--c8` in a fixed order; Unsorted is the neutral `--c0`. Categories they make share those slots: don't add a ninth color. Name a category with `categoryLabel`, never `t(categoryKey(...))`: their own have names, not keys.
 - Mobile first: nothing may overflow horizontally at 390 px (the e2e smoke test checks `scrollWidth`). A desktop width (≥960 px) gets the side rail; phones get the dock.
 - Touch targets ≥44 px on phones, focus is visible, `prefers-reduced-motion` turns motion off (`styles/motion.css`, `CountUp`).
 - Data screens use `QueryState` (or `LoadingBlock` / `ErrorBlock`) so loading and error states are consistent; empty states say what to do next.

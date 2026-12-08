@@ -3,11 +3,11 @@ import { useState } from 'react';
 
 import { Donut, DonutLegend, type DonutSegment } from '../../charts/Donut';
 import { Button } from '../../components/Button';
-import { categoryColor } from '../../components/categoryColor';
+import { categoryColor, categoryLabel } from '../../components/categoryColor';
 import { cx } from '../../components/cx';
 import ui from '../../components/ui.module.css';
 import { useI18n } from '../../i18n/context';
-import { categoryKey, formatMoney } from '../../i18n/format';
+import { formatMoney } from '../../i18n/format';
 import styles from './LandingPage.module.css';
 import { SAMPLE_BY_CATEGORY, SAMPLE_LINES, SAMPLE_TOTAL_MINOR } from './sampleStatement';
 
@@ -21,7 +21,7 @@ export function StatementDemo() {
   const money = (minor: number, currency: string) => formatMoney(minor, currency, numbers);
   const segments: DonutSegment[] = SAMPLE_BY_CATEGORY.map(({ category, amount_minor }) => ({
     id: category,
-    label: t(categoryKey(category)),
+    label: categoryLabel(category, t),
     color: categoryColor(category),
     value: amount_minor,
     display: money(amount_minor, 'ARS'),
@@ -61,7 +61,7 @@ export function StatementDemo() {
                 <b>{line.merchant}</b>
                 <span className={styles.chip}>
                   <i className="swatch" style={{ background: categoryColor(line.category) }} />
-                  {t(categoryKey(line.category))}
+                  {categoryLabel(line.category, t)}
                 </span>
                 <span className={ui.badge}>
                   {line.how === 'memory' ? t('match_memory') : t('landing_demo_ai')}

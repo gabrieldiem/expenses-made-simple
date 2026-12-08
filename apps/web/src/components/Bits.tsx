@@ -4,10 +4,9 @@ import { Check, HelpCircle, PenLine, Sparkles } from 'lucide-react';
 import { logoUrl } from '../api/hooks';
 import type { MerchantLook, Trust } from '../api/types';
 import { useI18n } from '../i18n/context';
-import { categoryKey } from '../i18n/format';
 import { cx } from './cx';
 import ui from './ui.module.css';
-import { categoryColor } from './categoryColor';
+import { categoryColor, categoryLabel } from './categoryColor';
 
 type AvatarProps = {
   name: string;
@@ -44,7 +43,7 @@ export function CategoryTag({ category }: { category: string }) {
   return (
     <span className={ui.tag}>
       <i className="swatch" style={{ background: categoryColor(category) }} aria-hidden="true" />
-      {t(categoryKey(category))}
+      {categoryLabel(category, t)}
     </span>
   );
 }
