@@ -1,0 +1,329 @@
+.grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.s3 {
+  grid-column: span 3;
+}
+.s4 {
+  grid-column: span 4;
+}
+.s5 {
+  grid-column: span 5;
+}
+.s7 {
+  grid-column: span 7;
+}
+.s8 {
+  grid-column: span 8;
+}
+.s12 {
+  grid-column: span 12;
+}
+
+.heroLabel {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+
+.heroNumber {
+  margin: 2px 0 4px;
+  font-size: 56px;
+  font-weight: 680;
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+}
+
+.delta {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.up {
+  color: var(--up);
+}
+
+.down {
+  color: var(--down);
+}
+
+.flat {
+  font-weight: 500;
+  color: var(--ink-2);
+}
+
+.split {
+  margin-top: 6px;
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+
+.split b {
+  font-weight: 550;
+  color: var(--ink);
+}
+
+.lineKey {
+  display: inline-block;
+  width: 14px;
+  height: 2px;
+  border-radius: 2px;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  padding: 16px 18px;
+}
+
+.tileLabel {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+
+.tileValue {
+  margin: 2px 0;
+  font-size: 25px;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+}
+
+.tileNote {
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--ink-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tileSpark {
+  padding-top: 10px;
+  margin-top: auto;
+}
+
+.insight {
+  display: flex;
+  gap: 13px;
+  align-items: flex-start;
+  padding: 15px 18px;
+}
+
+.insight p {
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.insight b {
+  font-weight: 600;
+}
+
+.insightIcon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  color: var(--ink-2);
+  background: var(--surface-2);
+  border-radius: 10px;
+}
+
+.insightIcon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.insight a {
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.pie {
+  display: flex;
+  flex-direction: column;
+}
+
+.pieBody {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 14px;
+  align-items: center;
+  margin-top: 14px;
+}
+
+.pieBody > :last-child {
+  margin-top: auto;
+}
+
+.side {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  align-items: center;
+}
+
+.side > :last-child {
+  flex: 1;
+  min-width: 220px;
+}
+
+.ranked {
+  position: relative;
+  transition: height 0.5s var(--ease);
+}
+
+.rankRow {
+  position: absolute;
+  top: 0;
+  right: -8px;
+  left: -8px;
+  display: grid;
+  grid-template-columns: 116px minmax(0, 1fr) 100px;
+  gap: 12px;
+  align-items: center;
+  height: 40px;
+  padding: 0 8px;
+  text-align: left;
+  border-radius: 10px;
+  transition:
+    transform 0.7s var(--ease),
+    opacity 0.4s,
+    background 0.2s;
+}
+
+.rankRow:hover,
+.rankRow.lit {
+  background: var(--surface-2);
+}
+
+.rankName {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.rankBar {
+  display: block;
+  min-width: 2px;
+  height: 10px;
+  border-radius: 0 4px 4px 0;
+  transition: width 0.9s var(--ease);
+}
+
+.rankValue {
+  font-weight: 550;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.recurring {
+  display: grid;
+  gap: 2px;
+}
+
+.recRow {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto auto;
+  gap: 12px;
+  align-items: center;
+  min-height: 46px;
+  padding: 0 8px;
+  margin: 0 -8px;
+  border-radius: 10px;
+  animation: rise 0.55s var(--ease) both;
+  animation-delay: calc(var(--i) * 35ms);
+}
+
+.recRow:hover {
+  background: var(--surface-2);
+}
+
+.recRow small {
+  display: block;
+  font-size: 11.5px;
+  color: var(--ink-2);
+}
+
+.recWhen {
+  font-size: 12px;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+.recAmount {
+  min-width: 70px;
+  font-weight: 550;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.recTotal {
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.notice {
+  grid-column: span 12;
+  padding: 12px 16px;
+  font-size: 13px;
+  background: color-mix(in srgb, var(--warn) 12%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--warn) 35%, var(--border));
+  border-radius: 14px;
+}
+
+.emptyActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+  margin-top: 18px;
+}
+
+@media (max-width: 1180px) {
+  .s8,
+  .s7,
+  .s5,
+  .s4 {
+    grid-column: span 12;
+  }
+
+  .s3 {
+    grid-column: span 6;
+  }
+}
+
+@media (max-width: 640px) {
+  .s3 {
+    grid-column: span 12;
+  }
+
+  .heroNumber {
+    font-size: 42px;
+  }
+
+  .rankRow {
+    grid-template-columns: 100px minmax(0, 1fr) 84px;
+  }
+
+  .recRow {
+    grid-template-columns: 30px minmax(0, 1fr) auto;
+  }
+
+  .recWhen {
+    display: none;
+  }
+}

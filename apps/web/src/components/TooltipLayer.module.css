@@ -1,0 +1,44 @@
+.tip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 100;
+  min-width: 130px;
+  max-width: 300px;
+  padding: 10px 12px;
+  font-size: 12.5px;
+  pointer-events: none;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+  opacity: 0;
+  transition:
+    opacity 0.15s,
+    transform 0.12s var(--ease);
+}
+
+.on {
+  opacity: 1;
+}
+
+.tip strong {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.tip div {
+  display: flex;
+  gap: 14px;
+  justify-content: space-between;
+  line-height: 1.7;
+  color: var(--ink-2);
+}
+
+.tip b {
+  font-weight: 550;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}

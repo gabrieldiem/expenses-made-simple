@@ -1,0 +1,48 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: color-mix(in srgb, var(--page) 72%, transparent);
+  backdrop-filter: blur(10px);
+  animation: fade-in 0.25s both;
+}
+
+.sheet {
+  width: min(480px, 100%);
+  max-height: calc(100dvh - 40px);
+  padding: 24px 26px;
+  overflow: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  box-shadow: var(--shadow);
+  animation: sheet-in 0.55s var(--spring) both;
+}
+
+.sheet h2 {
+  margin-bottom: 16px;
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateY(26px) scale(0.95);
+  }
+}
+
+@media (max-width: 700px) {
+  .backdrop {
+    align-items: end;
+    padding: 0;
+  }
+
+  .sheet {
+    width: 100%;
+    border-radius: 20px 20px 0 0;
+  }
+}

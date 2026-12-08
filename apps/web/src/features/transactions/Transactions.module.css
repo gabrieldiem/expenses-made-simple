@@ -1,0 +1,252 @@
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.search {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  width: 280px;
+  min-height: 40px;
+  padding: 0 13px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.25s,
+    width 0.4s var(--ease);
+}
+
+.search:focus-within {
+  width: 340px;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+.search svg {
+  width: 15px;
+  height: 15px;
+  color: var(--ink-2);
+}
+
+.search input {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  border: 0;
+  outline: 0;
+}
+
+.summary {
+  margin-bottom: 12px;
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+
+.table {
+  padding: 6px 8px;
+}
+
+.head,
+.row {
+  display: grid;
+  grid-template-columns: 70px minmax(0, 1.6fr) 150px 140px 120px 40px;
+  gap: 14px;
+  align-items: center;
+  padding: 0 14px;
+}
+
+.head {
+  height: 36px;
+  font-size: 11.5px;
+  font-weight: 550;
+  color: var(--ink-2);
+  border-bottom: 1px solid var(--grid);
+}
+
+.row {
+  min-height: 56px;
+  border-radius: 12px;
+  transition: background 0.15s;
+  animation: rise 0.45s var(--ease) both;
+  animation-delay: calc(min(var(--i), 24) * 22ms);
+}
+
+.row:hover {
+  background: var(--surface-2);
+}
+
+.who {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-width: 0;
+}
+
+.who div {
+  min-width: 0;
+}
+
+.who b {
+  display: block;
+  overflow: hidden;
+  font-weight: 550;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.who small {
+  display: block;
+  overflow: hidden;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--ink-3);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.amount {
+  font-weight: 550;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.amount small {
+  display: block;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ink-3);
+}
+
+.date {
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.categorySelect {
+  max-width: 100%;
+  min-height: 30px;
+  padding: 0 8px;
+  font-size: 12.5px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+}
+
+.categorySelect:hover,
+.categorySelect:focus {
+  border-color: var(--border);
+}
+
+.iconButton {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  color: var(--ink-3);
+  border-radius: 8px;
+}
+
+.iconButton:hover {
+  color: var(--up);
+  background: var(--surface-3);
+}
+
+.iconButton svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* Add expense sheet */
+.amountRow {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  padding: 12px 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+}
+
+.amountRow:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+.amountInput {
+  flex: 1;
+  min-width: 0;
+  font-size: 32px;
+  font-weight: 650;
+  text-align: right;
+  letter-spacing: -0.03em;
+  background: none;
+  border: 0;
+  outline: 0;
+}
+
+.conversion {
+  min-height: 19px;
+  margin: 6px 0 4px;
+  font-size: 12.5px;
+  color: var(--ink-2);
+  text-align: right;
+}
+
+.problem {
+  margin-top: 6px;
+  font-size: 12.5px;
+  color: var(--up);
+}
+
+.two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.sheetFoot {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  margin-top: 22px;
+}
+
+@media (max-width: 820px) {
+  .table {
+    padding: 4px;
+  }
+
+  .head,
+  .row {
+    grid-template-columns: 40px minmax(0, 1fr) auto 30px;
+    gap: 8px;
+    padding: 0 8px;
+  }
+
+  .who > span {
+    display: none;
+  }
+
+  .head > :nth-child(3),
+  .head > :nth-child(4),
+  .row > :nth-child(3),
+  .row > :nth-child(4) {
+    display: none;
+  }
+
+  .search,
+  .search:focus-within {
+    width: 100%;
+  }
+
+  .amountRow {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

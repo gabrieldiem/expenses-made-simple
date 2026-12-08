@@ -1,0 +1,28 @@
+{
+  "categories": [
+    { "id": "groceries", "color": 1 },
+    { "id": "dining", "color": 2 },
+    { "id": "transport", "color": 3 },
+    { "id": "shopping", "color": 4 },
+    { "id": "subscriptions", "color": 5 },
+    { "id": "health", "color": 6 },
+    { "id": "home", "color": 7 },
+    { "id": "travel", "color": 8 }
+  ],
+  "unsorted": { "id": "unsorted", "color": 0 },
+  "currencies": ["ARS", "USD", "EUR", "BRL"],
+  "providers": [
+    {
+      "id": "anthropic",
+      "name": "Anthropic",
+      "key_hint": "sk-ant-…",
+      "models": [
+        { "id": "claude-haiku-5-5", "label": "Haiku 5.5", "tier": "fast" },
+        { "id": "claude-sonnet-5-5", "label": "Sonnet 5.5", "tier": "balanced" },
+        { "id": "claude-opus-5-5", "label": "Opus 5.5", "tier": "capable" }
+      ],
+      "server_key": false
+    }
+  ],
+  "max_file_mb": 20
+}

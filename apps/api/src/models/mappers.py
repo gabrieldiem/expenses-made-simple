@@ -44,7 +44,13 @@ def to_transaction(view: TransactionView) -> TransactionResponse:
         amount_minor=t.amount_minor,
         currency=t.currency,
         value=view.value,
-        merchant=MerchantRef(id=str(m.id), name=m.name, descriptor=m.descriptor, status=m.status),
+        merchant=MerchantRef(
+            id=str(m.id),
+            name=m.name,
+            descriptor=m.descriptor,
+            status=m.status,
+            confidence=m.confidence,
+        ),
         category=view.category,
         trust=view.trust,  # type: ignore[arg-type]
         payment_method_id=str(t.payment_method_id) if t.payment_method_id else None,

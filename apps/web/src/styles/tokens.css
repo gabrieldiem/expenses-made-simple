@@ -1,0 +1,80 @@
+/* Design tokens. Dark is the default; [data-theme='light'] swaps every value. The categorical
+   slots --c1..--c8 are the validated chart palette (docs/DESIGN.md): never reorder or add one. */
+:root {
+  --page: #0b0b0b;
+  --surface: #191919;
+  --surface-2: #222222;
+  --surface-3: #2b2b2b;
+  --ink: #efefef;
+  --ink-2: #9c9c9c;
+  --ink-3: #6f6f6f;
+  --grid: #303030;
+  --axis: #474747;
+  --border: rgba(255, 255, 255, 0.1);
+  --accent: #338ced;
+  --accent-soft: #1757ac;
+  --on-accent: #ffffff;
+  --c0: #6b6b6b;
+  --c1: #338ced;
+  --c2: #e76624;
+  --c3: #00a888;
+  --c4: #d28e05;
+  --c5: #e24d8b;
+  --c6: #0aac23;
+  --c7: #9887ef;
+  --c8: #eb6263;
+  --h0: #222222;
+  --h1: #0e3d7e;
+  --h2: #1757ac;
+  --h3: #257de0;
+  --h4: #519ced;
+  --h5: #9dc8f7;
+  --up: #eb6263;
+  --down: #53c556;
+  --warn: #fbb315;
+  --shadow: 0 18px 50px rgba(0, 0, 0, 0.5);
+  --radius: 18px;
+  --radius-sm: 11px;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --dur: 0.6s;
+  --dur-fast: 0.25s;
+  --font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color-scheme: dark;
+}
+
+:root[data-theme='light'] {
+  --page: #f9f9f9;
+  --surface: #ffffff;
+  --surface-2: #f3f3f3;
+  --surface-3: #e9e9e9;
+  --ink: #191919;
+  --ink-2: #666666;
+  --ink-3: #8f8f8f;
+  --grid: #e7e7e7;
+  --axis: #c2c2c2;
+  --border: rgba(11, 11, 11, 0.1);
+  --accent: #257de0;
+  --accent-soft: #84b9f3;
+  --c0: #a9a9a9;
+  --c1: #257de0;
+  --c2: #f47230;
+  --c3: #00b894;
+  --c4: #f2a600;
+  --c5: #ee7fac;
+  --c6: #008a17;
+  --c7: #6a4ce2;
+  --c8: #ec4647;
+  --h0: #f0f0f0;
+  --h1: #cce3fd;
+  --h2: #84b9f3;
+  --h3: #338ced;
+  --h4: #1b64be;
+  --h5: #0e3d7e;
+  --up: #c92f30;
+  --down: #006c10;
+  --warn: #b97a00;
+  --shadow: 0 18px 50px rgba(0, 0, 0, 0.14);
+  color-scheme: light;
+}

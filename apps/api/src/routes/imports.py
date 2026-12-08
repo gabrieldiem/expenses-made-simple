@@ -1,5 +1,7 @@
 """Statement imports: upload a PDF or picture, watch it being read, then add or discard it."""
 
+from urllib.parse import unquote
+
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, Request, status
 
 from db.tables.user import User
@@ -35,10 +37,11 @@ async def upload(  # pylint: disable=too-many-arguments,too-many-positional-argu
     imports: ImportService = Depends(get_import_service),
     jobs: ImportJobs = Depends(get_import_jobs),
 ) -> ImportResponse:
-    """Send the file as the body, its type as Content-Type and its name in X-File-Name. Reading
+    """Send the file as the body, its type as Content-Type and its name, URL-encoded, in
+    X-File-Name. Reading
     starts after this answers: poll GET /imports/{id} until `ready` or `failed`."""
     data = await request.body()
-    item = await imports.start(user, Upload(x_file_name, content_type, data))
+    item = await imports.start(user, Upload(unquote(x_file_name), content_type, data))
     background.add_task(jobs.read, item.id)
     return to_import(item)
 

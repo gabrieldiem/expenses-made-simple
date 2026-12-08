@@ -1,0 +1,1317 @@
+{
+  "month": "2026-12",
+  "currency": "ARS",
+  "today": "2026-12-08",
+  "months": ["2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"],
+  "in_progress": true,
+  "days_counted": 8,
+  "days_in_month": 31,
+  "total": 84700000,
+  "previous_month": "2026-11",
+  "previous_total": 78740000,
+  "rates": {
+    "ARS": "1450",
+    "USD": "1"
+  },
+  "missing_rates": [],
+  "cumulative": [3907000, 5863000, 10225000, 32824000, 55658000, 72691000, 73185000, 84700000],
+  "previous_cumulative": [
+    11696000, 29979000, 34135000, 37831000, 59852000, 66601000, 70577000, 78740000, 78740000,
+    85986000, 105951000, 111165000, 127284000, 141717461, 151466051, 152900051, 157431634,
+    163413634, 177353634, 194458634, 200905634, 227988766, 228978766, 239556766, 242279766,
+    246058766, 246555766, 264614779, 270068779, 278647779
+  ],
+  "tiles": [
+    {
+      "month": "2026-07",
+      "daily_average": 10352287,
+      "purchases": 89,
+      "largest": 21696000,
+      "recurring": 48292706
+    },
+    {
+      "month": "2026-08",
+      "daily_average": 7165359,
+      "purchases": 84,
+      "largest": 19800000,
+      "recurring": 48576676
+    },
+    {
+      "month": "2026-09",
+      "daily_average": 7465276,
+      "purchases": 72,
+      "largest": 19800000,
+      "recurring": 48652646
+    },
+    {
+      "month": "2026-10",
+      "daily_average": 10156451,
+      "purchases": 100,
+      "largest": 19800000,
+      "recurring": 48082614
+    },
+    {
+      "month": "2026-11",
+      "daily_average": 9288259,
+      "purchases": 91,
+      "largest": 19800000,
+      "recurring": 48661583
+    },
+    {
+      "month": "2026-12",
+      "daily_average": 10587500,
+      "purchases": 30,
+      "largest": 19800000,
+      "recurring": 27790000
+    }
+  ],
+  "largest": {
+    "merchant_name": "OSDE",
+    "value": 19800000,
+    "occurred_on": "2026-12-05"
+  },
+  "charged_in": [
+    {
+      "key": "ARS",
+      "value": 83250000,
+      "count": 29,
+      "label": null,
+      "original": 83250000
+    },
+    {
+      "key": "USD",
+      "value": 1450000,
+      "count": 1,
+      "label": null,
+      "original": 1000
+    }
+  ],
+  "categories": [
+    {
+      "category": "shopping",
+      "value": 27786000,
+      "previous_value": 30821000,
+      "count": 3
+    },
+    {
+      "category": "health",
+      "value": 21056000,
+      "previous_value": 22351000,
+      "count": 2
+    },
+    {
+      "category": "transport",
+      "value": 15058000,
+      "previous_value": 2071000,
+      "count": 9
+    },
+    {
+      "category": "dining",
+      "value": 9107000,
+      "previous_value": 11086000,
+      "count": 9
+    },
+    {
+      "category": "home",
+      "value": 4250000,
+      "previous_value": 4250000,
+      "count": 1
+    },
+    {
+      "category": "subscriptions",
+      "value": 3740000,
+      "previous_value": 3707000,
+      "count": 3
+    },
+    {
+      "category": "groceries",
+      "value": 0,
+      "previous_value": 4454000,
+      "count": 0
+    },
+    {
+      "category": "unsorted",
+      "value": 3703000,
+      "previous_value": 0,
+      "count": 3
+    }
+  ],
+  "payment_methods": [
+    {
+      "key": "7af7dd0b-bf90-404a-b6db-f70670d205df",
+      "value": 50340000,
+      "count": 21,
+      "label": "Visa Galicia",
+      "original": null
+    },
+    {
+      "key": "f1ccdf26-2a65-4468-8684-6da2fb00ee78",
+      "value": 34360000,
+      "count": 9,
+      "label": "Mastercard BBVA",
+      "original": null
+    }
+  ],
+  "fixed": [
+    {
+      "key": "recurring",
+      "value": 27790000,
+      "count": 5,
+      "label": null,
+      "original": null
+    },
+    {
+      "key": "everyday",
+      "value": 56910000,
+      "count": 25,
+      "label": null,
+      "original": null
+    }
+  ],
+  "trust": [
+    {
+      "key": "you",
+      "value": 62058000,
+      "count": 20,
+      "label": null,
+      "original": null
+    },
+    {
+      "key": "ai",
+      "value": 17489000,
+      "count": 6,
+      "label": null,
+      "original": null
+    },
+    {
+      "key": "review",
+      "value": 5153000,
+      "count": 4,
+      "label": null,
+      "original": null
+    }
+  ],
+  "history": [
+    {
+      "month": "2026-07",
+      "total": 320920908,
+      "in_progress": false,
+      "by_category": {
+        "dining": 60045000,
+        "transport": 18842000,
+        "groceries": 80667000,
+        "shopping": 88198202,
+        "subscriptions": 8064706,
+        "home": 14228000,
+        "health": 31602000,
+        "unsorted": 337000,
+        "travel": 18937000
+      }
+    },
+    {
+      "month": "2026-08",
+      "total": 222126144,
+      "in_progress": false,
+      "by_category": {
+        "unsorted": 3767000,
+        "transport": 17382000,
+        "groceries": 66645000,
+        "shopping": 48947468,
+        "dining": 30809000,
+        "health": 31999000,
+        "subscriptions": 8184676,
+        "home": 14392000
+      }
+    },
+    {
+      "month": "2026-09",
+      "total": 223958304,
+      "in_progress": false,
+      "by_category": {
+        "shopping": 56843944,
+        "groceries": 54735000,
+        "transport": 13099000,
+        "dining": 26795000,
+        "unsorted": 4618000,
+        "health": 32567000,
+        "subscriptions": 8304646,
+        "home": 14348000,
+        "travel": 12647714
+      }
+    },
+    {
+      "month": "2026-10",
+      "total": 314849992,
+      "in_progress": false,
+      "by_category": {
+        "shopping": 58411378,
+        "dining": 48329000,
+        "transport": 19682000,
+        "groceries": 109480000,
+        "unsorted": 4027000,
+        "health": 38195000,
+        "subscriptions": 8432614,
+        "home": 13650000,
+        "travel": 14643000
+      }
+    },
+    {
+      "month": "2026-11",
+      "total": 278647779,
+      "in_progress": false,
+      "by_category": {
+        "dining": 45672000,
+        "groceries": 53241000,
+        "unsorted": 1494000,
+        "transport": 22570000,
+        "shopping": 96377196,
+        "health": 36632000,
+        "subscriptions": 8556583,
+        "home": 14105000
+      }
+    },
+    {
+      "month": "2026-12",
+      "total": 84700000,
+      "in_progress": true,
+      "by_category": {
+        "shopping": 27786000,
+        "transport": 15058000,
+        "unsorted": 3703000,
+        "dining": 9107000,
+        "home": 4250000,
+        "health": 21056000,
+        "subscriptions": 3740000
+      }
+    }
+  ],
+  "days": [
+    {
+      "day": "2026-07-01",
+      "value": 14515000,
+      "count": 5
+    },
+    {
+      "day": "2026-07-02",
+      "value": 9734000,
+      "count": 4
+    },
+    {
+      "day": "2026-07-03",
+      "value": 4348000,
+      "count": 4
+    },
+    {
+      "day": "2026-07-04",
+      "value": 17783000,
+      "count": 4
+    },
+    {
+      "day": "2026-07-05",
+      "value": 30987000,
+      "count": 5
+    },
+    {
+      "day": "2026-07-06",
+      "value": 32950000,
+      "count": 4
+    },
+    {
+      "day": "2026-07-07",
+      "value": 0,
+      "count": 0
+    },
+    {
+      "day": "2026-07-08",
+      "value": 12730000,
+      "count": 5
+    },
+    {
+      "day": "2026-07-09",
+      "value": 1878000,
+      "count": 1
+    },
+    {
+      "day": "2026-07-10",
+      "value": 5116000,
+      "count": 3
+    },
+    {
+      "day": "2026-07-11",
+      "value": 2238000,
+      "count": 2
+    },
+    {
+      "day": "2026-07-12",
+      "value": 14293000,
+      "count": 2
+    },
+    {
+      "day": "2026-07-13",
+      "value": 5168000,
+      "count": 2
+    },
+    {
+      "day": "2026-07-14",
+      "value": 6990000,
+      "count": 3
+    },
+    {
+      "day": "2026-07-15",
+      "value": 7186000,
+      "count": 2
+    },
+    {
+      "day": "2026-07-16",
+      "value": 11674088,
+      "count": 2
+    },
+    {
+      "day": "2026-07-17",
+      "value": 14511706,
+      "count": 5
+    },
+    {
+      "day": "2026-07-18",
+      "value": 39433000,
+      "count": 5
+    },
+    {
+      "day": "2026-07-19",
+      "value": 17609000,
+      "count": 5
+    },
+    {
+      "day": "2026-07-20",
+      "value": 0,
+      "count": 0
+    },
+    {
+      "day": "2026-07-21",
+      "value": 4310000,
+      "count": 2
+    },
+    {
+      "day": "2026-07-22",
+      "value": 7561000,
+      "count": 2
+    },
+    {
+      "day": "2026-07-23",
+      "value": 0,
+      "count": 0
+    },
+    {
+      "day": "2026-07-24",
+      "value": 5756000,
+      "count": 3
+    },
+    {
+      "day": "2026-07-25",
+      "value": 3615986,
+      "count": 2
+    },
+    {
+      "day": "2026-07-26",
+      "value": 2451000,
+      "count": 3
+    },
+    {
+      "day": "2026-07-27",
+      "value": 21612000,
+      "count": 3
+    },
+    {
+      "day": "2026-07-28",
+      "value": 1293000,
+      "count": 1
+    },
+    {
+      "day": "2026-07-29",
+      "value": 3574000,
+      "count": 2
+    },
+    {
+      "day": "2026-07-30",
+      "value": 1835000,
+      "count": 1
+    },
+    {
+      "day": "2026-07-31",
+      "value": 19769128,
+      "count": 7
+    },
+    {
+      "day": "2026-08-01",
+      "value": 1980000,
+      "count": 2
+    },
+    {
+      "day": "2026-08-02",
+      "value": 11097000,
+      "count": 6
+    },
+    {
+      "day": "2026-08-03",
+      "value": 1806000,
+      "count": 2
+    },
+    {
+      "day": "2026-08-04",
+      "value": 1600000,
+      "count": 1
+    },
+    {
+      "day": "2026-08-05",
+      "value": 21460000,
+      "count": 2
+    },
+    {
+      "day": "2026-08-06",
+      "value": 21213000,
+      "count": 4
+    },
+    {
+      "day": "2026-08-07",
+      "value": 8739000,
+      "count": 4
+    },
+    {
+      "day": "2026-08-08",
+      "value": 2211000,
+      "count": 2
+    },
+    {
+      "day": "2026-08-09",
+      "value": 9101840,
+      "count": 6
+    },
+    {
+      "day": "2026-08-10",
+      "value": 2380000,
+      "count": 1
+    },
+    {
+      "day": "2026-08-11",
+      "value": 2912000,
+      "count": 3
+    },
+    {
+      "day": "2026-08-12",
+      "value": 6146000,
+      "count": 3
+    },
+    {
+      "day": "2026-08-13",
+      "value": 4884000,
+      "count": 2
+    },
+    {
+      "day": "2026-08-14",
+      "value": 3978000,
+      "count": 3
+    },
+    {
+      "day": "2026-08-15",
+      "value": 6732000,
+      "count": 2
+    },
+    {
+      "day": "2026-08-16",
+      "value": 3181000,
+      "count": 3
+    },
+    {
+      "day": "2026-08-17",
+      "value": 2996676,
+      "count": 4
+    },
+    {
+      "day": "2026-08-18",
+      "value": 3533000,
+      "count": 3
+    },
+    {
+      "day": "2026-08-19",
+      "value": 6330000,
+      "count": 3
+    },
+    {
+      "day": "2026-08-20",
+      "value": 0,
+      "count": 0
+    },
+    {
+      "day": "2026-08-21",
+      "value": 17857000,
+      "count": 3
+    },
+    {
+      "day": "2026-08-22",
+      "value": 4804000,
+      "count": 2
+    },
+    {
+      "day": "2026-08-23",
+      "value": 25133000,
+      "count": 5
+    },
+    {
+      "day": "2026-08-24",
+      "value": 1489000,
+      "count": 1
+    },
+    {
+      "day": "2026-08-25",
+      "value": 10253000,
+      "count": 1
+    },
+    {
+      "day": "2026-08-26",
+      "value": 3737000,
+      "count": 2
+    },
+    {
+      "day": "2026-08-27",
+      "value": 9615000,
+      "count": 2
+    },
+    {
+      "day": "2026-08-28",
+      "value": 2170000,
+      "count": 3
+    },
+    {
+      "day": "2026-08-29",
+      "value": 14923628,
+      "count": 5
+    },
+    {
+      "day": "2026-08-30",
+      "value": 9864000,
+      "count": 4
+    },
+    {
+      "day": "2026-08-31",
+      "value": 0,
+      "count": 0
+    },
+    {
+      "day": "2026-09-01",
+      "value": 12722000,
+      "count": 3
+    },
+    {
+      "day": "2026-09-02",
+      "value": 1970000,
+      "count": 1
+    },
+    {
+      "day": "2026-09-03",
+      "value": 9899000,
+      "count": 2
+    },
+    {
+      "day": "2026-09-04",
+      "value": 17831000,
+      "count": 2
+    },
+    {
+      "day": "2026-09-05",
+      "value": 28254000,
+      "count": 5
+    },
+    {
+      "day": "2026-09-06",
+      "value": 28728714,
+      "count": 6
+    },
+    {
+      "day": "2026-09-07",
+      "value": 4172000,
+      "count": 1
+    },
+    {
+      "day": "2026-09-08",
+      "value": 3081000,
+      "count": 3
+    },
+    {
+      "day": "2026-09-09",
+      "value": 3048000,
+      "count": 1
+    },
+    {
+      "day": "2026-09-10",
+      "value": 4750000,
+      "count": 3
+    },
+    {
+      "day": "2026-09-11",
+      "value": 1823000,
+      "count": 2
+    },
+    {
+      "day": "2026-09-12",
+      "value": 8416000,
+      "count": 4
+    },
+    {
+      "day": "2026-09-13",
+      "value": 3044000,
+      "count": 2
+    },
+    {
+      "day": "2026-09-14",
+      "value": 672000,
+      "count": 1
+    },
+    {
+      "day": "2026-09-15",
+      "value": 7189000,
+      "count": 2
+    },
+    {
+      "day": "2026-09-16",
+      "value": 613000,
+      "count": 1
+    },
+    {
+      "day": "2026-09-17",
+      "value": 4946646,
+      "count": 3
+    },
+    {
+      "day": "2026-09-18",
+      "value": 3464000,
+      "count": 3
+    },
+    {
+      "day": "2026-09-19",
+      "value": 6171000,
+      "count": 2
+    },
+    {
+      "day": "2026-09-20",
+      "value": 1359000,
+      "count": 1
+    },
+    {
+      "day": "2026-09-21",
+      "value": 2428000,
+      "count": 1
+    },
+    {
+      "day": "2026-09-22",
+      "value": 4938000,
+      "count": 3
+    },
+    {
+      "day": "2026-09-23",
+      "value": 3506000,
+      "count": 1
+    },
+    {
+      "day": "2026-09-24",
+      "value": 5172944,
+      "count": 2
+    },
+    {
+      "day": "2026-09-25",
+      "value": 638000,
+      "count": 1
+    },
+    {
+      "day": "2026-09-26",
+      "value": 15801000,
+      "count": 3
+    },
+    {
+      "day": "2026-09-27",
+      "value": 8314000,
+      "count": 5
+    },
+    {
+      "day": "2026-09-28",
+      "value": 1561000,
+      "count": 1
+    },
+    {
+      "day": "2026-09-29",
+      "value": 2291000,
+      "count": 2
+    },
+    {
+      "day": "2026-09-30",
+      "value": 27155000,
+      "count": 5
+    },
+    {
+      "day": "2026-10-01",
+      "value": 1273000,
+      "count": 2
+    },
+    {
+      "day": "2026-10-02",
+      "value": 11155200,
+      "count": 3
+    },
+    {
+      "day": "2026-10-03",
+      "value": 6234000,
+      "count": 5
+    },
+    {
+      "day": "2026-10-04",
+      "value": 10935000,
+      "count": 3
+    },
+    {
+      "day": "2026-10-05",
+      "value": 28328000,
+      "count": 5
+    },
+    {
+      "day": "2026-10-06",
+      "value": 11407000,
+      "count": 3
+    },
+    {
+      "day": "2026-10-07",
+      "value": 521000,
+      "count": 1
+    },
+    {
+      "day": "2026-10-08",
+      "value": 0,
+      "count": 0
+    },
+    {
+      "day": "2026-10-09",
+      "value": 12673302,
+      "count": 6
+    },
+    {
+      "day": "2026-10-10",
+      "value": 5930000,
+      "count": 1
+    },
+    {
+      "day": "2026-10-11",
+      "value": 12805000,
+      "count": 4
+    },
+    {
+      "day": "2026-10-12",
+      "value": 1432000,
+      "count": 2
+    },
+    {
+      "day": "2026-10-13",
+      "value": 11891000,
+      "count": 3
+    },
+    {
+      "day": "2026-10-14",
+      "value": 4971000,
+      "count": 3
+    },
+    {
+      "day": "2026-10-15",
+      "value": 18520000,
+      "count": 6
+    },
+    {
+      "day": "2026-10-16",
+      "value": 2963000,
+      "count": 3
+    },
+    {
+      "day": "2026-10-17",
+      "value": 20740614,
+      "count": 4
+    },
+    {
+      "day": "2026-10-18",
+      "value": 14875000,
+      "count": 4
+    },
+    {
+      "day": "2026-10-19",
+      "value": 5964000,
+      "count": 3
+    },
+    {
+      "day": "2026-10-20",
+      "value": 19254000,
+      "count": 3
+    },
+    {
+      "day": "2026-10-21",
+      "value": 4907000,
+      "count": 3
+    },
+    {
+      "day": "2026-10-22",
+      "value": 2772000,
+      "count": 1
+    },
+    {
+      "day": "2026-10-23",
+      "value": 14497000,
+      "count": 4
+    },
+    {
+      "day": "2026-10-24",
+      "value": 5220000,
+      "count": 4
+    },
+    {
+      "day": "2026-10-25",
+      "value": 32473876,
+      "count": 7
+    },
+    {
+      "day": "2026-10-26",
+      "value": 17969000,
+      "count": 4
+    },
+    {
+      "day": "2026-10-27",
+      "value": 10156000,
+      "count": 3
+    },
+    {
+      "day": "2026-10-28",
+      "value": 5543000,
+      "count": 4
+    },
+    {
+      "day": "2026-10-29",
+      "value": 6743000,
+      "count": 2
+    },
+    {
+      "day": "2026-10-30",
+      "value": 8437000,
+      "count": 1
+    },
+    {
+      "day": "2026-10-31",
+      "value": 4260000,
+      "count": 3
+    },
+    {
+      "day": "2026-11-01",
+      "value": 11696000,
+      "count": 3
+    },
+    {
+      "day": "2026-11-02",
+      "value": 18283000,
+      "count": 2
+    },
+    {
+      "day": "2026-11-03",
+      "value": 4156000,
+      "count": 2
+    },
+    {
+      "day": "2026-11-04",
+      "value": 3696000,
+      "count": 3
+    },
+    {
+      "day": "2026-11-05",
+      "value": 22021000,
+      "count": 4
+    },
+    {
+      "day": "2026-11-06",
+      "value": 6749000,
+      "count": 3
+    },
+    {
+      "day": "2026-11-07",
+      "value": 3976000,
+      "count": 2
+    },
+    {
+      "day": "2026-11-08",
+      "value": 8163000,
+      "count": 5
+    },
+    {
+      "day": "2026-11-09",
+      "value": 0,
+      "count": 0
+    },
+    {
+      "day": "2026-11-10",
+      "value": 7246000,
+      "count": 2
+    },
+    {
+      "day": "2026-11-11",
+      "value": 19965000,
+      "count": 3
+    },
+    {
+      "day": "2026-11-12",
+      "value": 5214000,
+      "count": 1
+    },
+    {
+      "day": "2026-11-13",
+      "value": 16119000,
+      "count": 5
+    },
+    {
+      "day": "2026-11-14",
+      "value": 14433461,
+      "count": 6
+    },
+    {
+      "day": "2026-11-15",
+      "value": 9748590,
+      "count": 3
+    },
+    {
+      "day": "2026-11-16",
+      "value": 1434000,
+      "count": 1
+    },
+    {
+      "day": "2026-11-17",
+      "value": 4531583,
+      "count": 3
+    },
+    {
+      "day": "2026-11-18",
+      "value": 5982000,
+      "count": 5
+    },
+    {
+      "day": "2026-11-19",
+      "value": 13940000,
+      "count": 4
+    },
+    {
+      "day": "2026-11-20",
+      "value": 17105000,
+      "count": 5
+    },
+    {
+      "day": "2026-11-21",
+      "value": 6447000,
+      "count": 3
+    },
+    {
+      "day": "2026-11-22",
+      "value": 27083132,
+      "count": 6
+    },
+    {
+      "day": "2026-11-23",
+      "value": 990000,
+      "count": 1
+    },
+    {
+      "day": "2026-11-24",
+      "value": 10578000,
+      "count": 5
+    },
+    {
+      "day": "2026-11-25",
+      "value": 2723000,
+      "count": 1
+    },
+    {
+      "day": "2026-11-26",
+      "value": 3779000,
+      "count": 1
+    },
+    {
+      "day": "2026-11-27",
+      "value": 497000,
+      "count": 1
+    },
+    {
+      "day": "2026-11-28",
+      "value": 18059013,
+      "count": 3
+    },
+    {
+      "day": "2026-11-29",
+      "value": 5454000,
+      "count": 5
+    },
+    {
+      "day": "2026-11-30",
+      "value": 8579000,
+      "count": 3
+    },
+    {
+      "day": "2026-12-01",
+      "value": 3907000,
+      "count": 4
+    },
+    {
+      "day": "2026-12-02",
+      "value": 1956000,
+      "count": 2
+    },
+    {
+      "day": "2026-12-03",
+      "value": 4362000,
+      "count": 4
+    },
+    {
+      "day": "2026-12-04",
+      "value": 22599000,
+      "count": 4
+    },
+    {
+      "day": "2026-12-05",
+      "value": 22834000,
+      "count": 5
+    },
+    {
+      "day": "2026-12-06",
+      "value": 17033000,
+      "count": 6
+    },
+    {
+      "day": "2026-12-07",
+      "value": 494000,
+      "count": 1
+    },
+    {
+      "day": "2026-12-08",
+      "value": 11515000,
+      "count": 4
+    }
+  ],
+  "top_merchants": [
+    {
+      "merchant_id": "a62e4498-f340-4555-b4f2-72d52f93c17c",
+      "name": "Mercado Libre",
+      "category": "shopping",
+      "value": 27786000,
+      "count": 3
+    },
+    {
+      "merchant_id": "1ab94cb1-d205-47e5-a9c5-90b1e6ecedbe",
+      "name": "OSDE",
+      "category": "health",
+      "value": 19800000,
+      "count": 1
+    },
+    {
+      "merchant_id": "7f247555-00dd-4b1c-bb83-be6e781aba26",
+      "name": "YPF",
+      "category": "transport",
+      "value": 9855000,
+      "count": 2
+    },
+    {
+      "merchant_id": "f97d866b-fb2e-49dc-86af-8f66a1bac403",
+      "name": "Personal Flow",
+      "category": "home",
+      "value": 4250000,
+      "count": 1
+    },
+    {
+      "merchant_id": "80e43156-9e74-4914-a0e0-380690b4779b",
+      "name": "SUBE top-up",
+      "category": "transport",
+      "value": 3647000,
+      "count": 4
+    }
+  ],
+  "others": 19362000,
+  "weekdays": [
+    {
+      "weekday": 0,
+      "average": 494000,
+      "days": 1
+    },
+    {
+      "weekday": 1,
+      "average": 7711000,
+      "days": 2
+    },
+    {
+      "weekday": 2,
+      "average": 1956000,
+      "days": 1
+    },
+    {
+      "weekday": 3,
+      "average": 4362000,
+      "days": 1
+    },
+    {
+      "weekday": 4,
+      "average": 22599000,
+      "days": 1
+    },
+    {
+      "weekday": 5,
+      "average": 22834000,
+      "days": 1
+    },
+    {
+      "weekday": 6,
+      "average": 17033000,
+      "days": 1
+    }
+  ],
+  "recurring": [
+    {
+      "merchant_id": "c8a782e6-613a-426f-a9ca-165d16b87601",
+      "name": "Spotify",
+      "category": "subscriptions",
+      "day_of_month": 11,
+      "amount_minor": 600000,
+      "currency": "ARS",
+      "value": 600000,
+      "next_on": "2026-12-11"
+    },
+    {
+      "merchant_id": "97f2f78b-f25f-4326-afd5-e679acd30664",
+      "name": "Movistar",
+      "category": "home",
+      "day_of_month": 13,
+      "amount_minor": 2490000,
+      "currency": "ARS",
+      "value": 2490000,
+      "next_on": "2026-12-13"
+    },
+    {
+      "merchant_id": "5c85556b-9972-497e-b609-ab3805d8241f",
+      "name": "Megatlon",
+      "category": "health",
+      "day_of_month": 15,
+      "amount_minor": 6200000,
+      "currency": "ARS",
+      "value": 6200000,
+      "next_on": "2026-12-15"
+    },
+    {
+      "merchant_id": "1eeae2b8-1e15-4c63-a46c-f6d24e80e0bd",
+      "name": "iCloud+",
+      "category": "subscriptions",
+      "day_of_month": 17,
+      "amount_minor": 999,
+      "currency": "USD",
+      "value": 1448550,
+      "next_on": "2026-12-17"
+    },
+    {
+      "merchant_id": "dd8655b6-5cc8-488d-a164-a75a3911db20",
+      "name": "Edenor",
+      "category": "home",
+      "day_of_month": 19,
+      "amount_minor": 5160000,
+      "currency": "ARS",
+      "value": 5160000,
+      "next_on": "2026-12-19"
+    },
+    {
+      "merchant_id": "bd0fcb7c-debb-411f-b277-385638e3d063",
+      "name": "Metrogas",
+      "category": "home",
+      "day_of_month": 21,
+      "amount_minor": 2205000,
+      "currency": "ARS",
+      "value": 2205000,
+      "next_on": "2026-12-21"
+    },
+    {
+      "merchant_id": "9247b53a-ecaa-4bd1-8b16-3b3c291df0a8",
+      "name": "ChatGPT Plus",
+      "category": "subscriptions",
+      "day_of_month": 22,
+      "amount_minor": 2000,
+      "currency": "USD",
+      "value": 2900000,
+      "next_on": "2026-12-22"
+    },
+    {
+      "merchant_id": "a0c3300d-c95e-47a1-84ce-f7864b39ed9d",
+      "name": "YouTube Premium",
+      "category": "subscriptions",
+      "day_of_month": 1,
+      "amount_minor": 690000,
+      "currency": "ARS",
+      "value": 690000,
+      "next_on": "2027-01-01"
+    },
+    {
+      "merchant_id": "36d99618-97e0-4070-ae97-7e4a00c0be8b",
+      "name": "GitHub Copilot",
+      "category": "subscriptions",
+      "day_of_month": 3,
+      "amount_minor": 1000,
+      "currency": "USD",
+      "value": 1450000,
+      "next_on": "2027-01-03"
+    },
+    {
+      "merchant_id": "9dad2b76-424f-4f12-88a1-7e4ae7d58342",
+      "name": "Netflix",
+      "category": "subscriptions",
+      "day_of_month": 4,
+      "amount_minor": 1600000,
+      "currency": "ARS",
+      "value": 1600000,
+      "next_on": "2027-01-04"
+    },
+    {
+      "merchant_id": "1ab94cb1-d205-47e5-a9c5-90b1e6ecedbe",
+      "name": "OSDE",
+      "category": "health",
+      "day_of_month": 5,
+      "amount_minor": 19800000,
+      "currency": "ARS",
+      "value": 19800000,
+      "next_on": "2027-01-05"
+    },
+    {
+      "merchant_id": "f97d866b-fb2e-49dc-86af-8f66a1bac403",
+      "name": "Personal Flow",
+      "category": "home",
+      "day_of_month": 6,
+      "amount_minor": 4250000,
+      "currency": "ARS",
+      "value": 4250000,
+      "next_on": "2027-01-06"
+    }
+  ],
+  "insights": [
+    {
+      "key": "insight_moved",
+      "vars": {
+        "category": "transport",
+        "value": 12987000,
+        "direction": "more",
+        "month": "2026-11"
+      }
+    },
+    {
+      "key": "insight_unsorted",
+      "vars": {
+        "value": 5153000,
+        "count": 4,
+        "merchants": 3
+      }
+    },
+    {
+      "key": "insight_pace",
+      "vars": {
+        "value": 269319800
+      }
+    }
+  ]
+}

@@ -15,6 +15,7 @@ class MerchantRef(BaseModel):
     name: str
     descriptor: str | None
     status: str
+    confidence: int
 
 
 class TransactionResponse(BaseModel):
