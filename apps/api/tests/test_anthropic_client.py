@@ -176,15 +176,45 @@ async def test_on_google_cloud_the_request_goes_to_the_projects_claude(location,
     ]
 
 
-async def test_missing_google_credentials_read_as_a_rejected_key(monkeypatch):
-    from google.auth.exceptions import (
-        DefaultCredentialsError,
-    )  # pylint: disable=import-outside-toplevel
+def _never_read_the_machine(*_args, **_kwargs):
+    raise AssertionError("the machine's own Google credentials must never be read")
 
-    def no_credentials(*_args, **_kwargs):
-        raise DefaultCredentialsError("no ADC")
 
-    monkeypatch.setattr("google.auth.default", no_credentials)
+async def test_without_google_credentials_in_the_env_the_key_is_rejected_and_no_file_is_read(
+    monkeypatch,
+):
+    monkeypatch.setattr("google.auth.default", _never_read_the_machine)
     gateway = AnthropicGateway(logger, max_retries=0, vertex=VertexTarget("p", "global"))
     with pytest.raises(AiKeyRejected):
         await gateway.check(AiCall("x", "claude-haiku-5-5", 16, "low"))
+
+
+async def test_google_credentials_come_from_the_env_and_are_built_once(monkeypatch):
+    # pylint: disable=import-outside-toplevel
+    from google.oauth2.credentials import Credentials
+
+    loaded: list[dict] = []
+
+    def load(info, scopes=None, **_kwargs):
+        loaded.append(info)
+        assert scopes == ["https://www.googleapis.com/auth/cloud-platform"]
+        return Credentials(token="ya29.from-env"), None
+
+    monkeypatch.setattr("google.auth.default", _never_read_the_machine)
+    monkeypatch.setattr("google.auth.load_credentials_from_dict", load)
+    seen: list[httpx2.Request] = []
+
+    def handle(request: httpx2.Request) -> httpx2.Response:
+        seen.append(request)
+        return httpx2.Response(200, json=_message("OK"))
+
+    info = {"type": "service_account", "client_email": "sa@p.iam.gserviceaccount.com"}
+    target = VertexTarget("p", "global", credentials=info)
+    assert "service_account" not in repr(target)
+    gateway = AnthropicGateway(
+        logger, transport=httpx2.MockTransport(handle), max_retries=0, vertex=target
+    )
+    for _ in range(2):
+        await gateway.check(AiCall("x", "claude-haiku-5-5", 16, "low"))
+    assert loaded == [info]
+    assert {r.headers["authorization"] for r in seen} == {"Bearer ya29.from-env"}

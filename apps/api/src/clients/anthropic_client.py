@@ -16,11 +16,12 @@ from collections.abc import Awaitable, Callable
 from logging import Logger
 from typing import Any, TypeVar
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import anthropic
 import httpx2
-from google.auth.exceptions import GoogleAuthError
+import google.auth
+from google.auth.exceptions import DefaultCredentialsError, GoogleAuthError
 
 from services.ai_types import AiCall, Document, MerchantGuess, Reply, Usage
 from services.errors import (
@@ -91,14 +92,18 @@ def _usage(message: Any) -> Usage:
 _CHECK_PROMPT = "Reply with OK."
 
 
+_GOOGLE_SCOPES = ["https://www.googleapis.com/auth/cloud-platform"]
+
+
 @dataclass(frozen=True, slots=True)
 class VertexTarget:
-    """Where Claude runs on Google Cloud. `access_token` is for tests; otherwise the SDK signs in
-    with Application Default Credentials."""
+    """Where Claude runs on Google Cloud, and the credentials JSON to sign in with (from
+    GOOGLE_CREDENTIALS_JSON, never from files on the machine). `access_token` is for tests."""
 
     project_id: str
     region: str
-    access_token: str | None = None
+    credentials: dict[str, Any] | None = field(default=None, repr=False)
+    access_token: str | None = field(default=None, repr=False)
 
 
 class AnthropicGateway:
@@ -120,6 +125,21 @@ class AnthropicGateway:
         self._transport = transport
         self._max_retries = max_retries
         self._vertex = vertex
+        self._google: Any = None
+
+    def _google_credentials(self) -> Any:
+        """Built once and reused, so its access token is refreshed only when it expires. Without
+        a credentials JSON there's nothing to sign in with: never the machine's own files."""
+        assert self._vertex is not None
+        if self._vertex.access_token is not None:
+            return None
+        if self._google is None:
+            if not self._vertex.credentials:
+                raise DefaultCredentialsError("GOOGLE_CREDENTIALS_JSON isn't set")
+            self._google, _ = google.auth.load_credentials_from_dict(
+                self._vertex.credentials, scopes=_GOOGLE_SCOPES
+            )
+        return self._google
 
     def _client(self, call: AiCall) -> Any:
         http_client = httpx2.AsyncClient(transport=self._transport) if self._transport else None
@@ -128,6 +148,7 @@ class AnthropicGateway:
                 project_id=self._vertex.project_id,
                 region=self._vertex.region,
                 access_token=self._vertex.access_token,
+                credentials=self._google_credentials(),
                 timeout=_TIMEOUT_SECONDS,
                 max_retries=self._max_retries,
                 http_client=http_client,

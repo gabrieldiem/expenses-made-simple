@@ -76,11 +76,14 @@ ai_gateways: dict[str, AiGateway] = {
         logger, base_url=provider("bedrock").endpoint.format(region=settings.bedrock_region)
     ),
     "vertex": AnthropicGateway(
-        logger, vertex=VertexTarget(settings.vertex_project_id, settings.vertex_location)
+        logger,
+        vertex=VertexTarget(
+            settings.vertex_project_id, settings.vertex_location, settings.google_credentials
+        ),
     ),
 }
 
-# Google Cloud signs in with the server's own credentials, so this stands in for a key.
+# Google Cloud signs in with GOOGLE_CREDENTIALS_JSON, so this stands in for a key.
 GOOGLE_CREDENTIALS = "google-application-default-credentials"
 # Imports waiting to be added or discarded, in this process's memory only (pending_imports.py).
 pending_imports = PendingImports(
@@ -210,7 +213,9 @@ def ai_defaults() -> AiDefaults:
     keys = {
         "anthropic": settings.anthropic_api_key,
         "bedrock": settings.bedrock_api_key,
-        "vertex": GOOGLE_CREDENTIALS if settings.vertex_project_id else "",
+        "vertex": (
+            GOOGLE_CREDENTIALS if settings.vertex_project_id and settings.google_credentials else ""
+        ),
     }
     return AiDefaults(
         provider=settings.ai_provider,

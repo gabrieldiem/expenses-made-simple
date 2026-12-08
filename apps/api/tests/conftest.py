@@ -40,6 +40,7 @@ for _name, _value in {
     "VERTEX_PROJECT_ID": "",
     "VERTEX_LOCATION": "global",
     "VERTEX_NO_DATA_RETENTION": "false",
+    "GOOGLE_CREDENTIALS_JSON": "",
 }.items():
     os.environ[_name] = _value
 os.environ["CALENDAR_TIME_ZONE"] = "America/Argentina/Buenos_Aires"

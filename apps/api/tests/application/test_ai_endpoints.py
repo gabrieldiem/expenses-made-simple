@@ -116,6 +116,8 @@ async def test_on_google_cloud_the_server_signs_in_and_no_key_can_be_saved(
 ):
     monkeypatch.setattr("dependencies.settings.ai_provider", "vertex")
     monkeypatch.setattr("dependencies.settings.vertex_project_id", "expenses-made-simple")
+    assert (await client.get("/api/ai")).json()["key_source"] == "none"
+    monkeypatch.setattr("dependencies.settings.google_credentials", {"type": "service_account"})
     view = (await client.get("/api/ai")).json()
     assert (view["provider"], view["key_source"], view["zdr_ok"]) == ("vertex", "server", False)
     refused = await client.put("/api/ai/key", json={"api_key": "AIza-some-google-key"})

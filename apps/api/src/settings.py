@@ -5,6 +5,7 @@ overrides them, and environment variables override both. Secrets and infrastruct
 session and encryption secrets) are env-only. `_validate()` fails fast at import time.
 """
 
+import base64
 import json
 import logging
 import os
@@ -21,6 +22,22 @@ load_dotenv()
 APP_ENVS = ("development", "test", "production")
 # Claude Haiku 5.5 on Google Cloud is served from global or multi-region endpoints only.
 VERTEX_LOCATIONS = ("global", "us", "eu")
+
+
+def _google_credentials(text: str) -> dict[str, Any] | None:
+    """GOOGLE_CREDENTIALS_JSON: the JSON itself, or base64 of it (fits on one .env line). The error
+    never quotes the value, since it's a secret."""
+    text = text.strip()
+    if not text:
+        return None
+    try:
+        raw = text if text.startswith("{") else base64.b64decode(text, validate=True).decode()
+        info = json.loads(raw)
+    except (ValueError, UnicodeDecodeError) as error:
+        raise ValueError("GOOGLE_CREDENTIALS_JSON isn't JSON or base64 of JSON") from error
+    if not isinstance(info, dict) or "type" not in info:
+        raise ValueError("GOOGLE_CREDENTIALS_JSON isn't a Google credentials file")
+    return info
 
 
 class Settings:
@@ -63,11 +80,13 @@ class Settings:
     bedrock_region: str = "us-east-1"
     bedrock_no_data_retention: bool = False
     # Google Cloud (Vertex AI): the project, the location (global, us or eu), and whether the
-    # operator vouches that nothing retains data (Standard use cases, no request logging). The
-    # credentials are Google's Application Default Credentials (GOOGLE_APPLICATION_CREDENTIALS).
+    # operator vouches that nothing retains data (Standard use cases, no request logging), and the
+    # Google credentials themselves: GOOGLE_CREDENTIALS_JSON, a credentials JSON (a service
+    # account key, a `gcloud` sign-in...) as is or base64-encoded. Never logged or returned.
     vertex_project_id: str = ""
     vertex_location: str = "global"
     vertex_no_data_retention: bool = False
+    google_credentials: dict[str, Any] | None = None
 
     # --- Tuning (settings.json, env overrides) ---
     # Where "today" is: which day a purchase falls on and when a month ends.
@@ -216,6 +235,7 @@ class Settings:
         self.vertex_no_data_retention = self._env_bool(
             "VERTEX_NO_DATA_RETENTION", self.vertex_no_data_retention
         )
+        self.google_credentials = _google_credentials(os.getenv("GOOGLE_CREDENTIALS_JSON", ""))
         for key in self._JSON_KEYS:
             setattr(self, key, self._env_override(key))
 

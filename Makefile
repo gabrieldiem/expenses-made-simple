@@ -3,10 +3,7 @@
 # Declare phony targets to avoid conflicts with files of the same name
 .PHONY: install up down prod local test test-api test-web e2e precommit migrate migration seed clean
 
-# Google Cloud credentials (AI_PROVIDER=vertex) join the dev stack once `gcloud auth
-# application-default login` has saved them; see docker-compose-dev.gcloud.yaml.
-GCLOUD_ADC := $(HOME)/.config/gcloud/application_default_credentials.json
-DEV := docker compose -f docker-compose-dev.yaml $(if $(wildcard $(GCLOUD_ADC)),-f docker-compose-dev.gcloud.yaml)
+DEV := docker compose -f docker-compose-dev.yaml
 PROD := docker compose -f docker-compose.yaml
 API_TEST_IMAGE := expense-simple-api-test
 

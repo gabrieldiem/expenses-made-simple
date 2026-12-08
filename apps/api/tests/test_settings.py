@@ -1,5 +1,6 @@
 """Settings: settings.json loading, env overrides and fail-fast validation."""
 
+import base64
 import json
 
 import pytest
@@ -96,3 +97,18 @@ def test_google_cloud_needs_a_project_and_a_served_location(monkeypatch):
     monkeypatch.setenv("VERTEX_LOCATION", "us-east1")
     with pytest.raises(ValueError, match="VERTEX_LOCATION"):
         Settings()
+
+
+def test_google_credentials_are_read_from_json_or_base64_and_never_echoed(monkeypatch):
+    info = '{"type": "service_account", "private_key": "-----SECRET-----"}'
+    monkeypatch.setenv("GOOGLE_CREDENTIALS_JSON", info)
+    assert Settings().google_credentials == {
+        "type": "service_account",
+        "private_key": "-----SECRET-----",
+    }
+    monkeypatch.setenv("GOOGLE_CREDENTIALS_JSON", base64.b64encode(info.encode()).decode())
+    assert Settings().google_credentials["type"] == "service_account"
+    monkeypatch.setenv("GOOGLE_CREDENTIALS_JSON", "not-base64-SECRET!")
+    with pytest.raises(ValueError, match="GOOGLE_CREDENTIALS_JSON") as error:
+        Settings()
+    assert "SECRET" not in str(error.value)
