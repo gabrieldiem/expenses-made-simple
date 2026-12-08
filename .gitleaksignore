@@ -1,0 +1,8 @@
+# Findings checked by hand and known not to be secrets: placeholders, fake test values and a
+# fixture id. Each line pins one finding (commit:file:rule:line), so a new one still fails.
+4311b2e223ebfbf1b592a1d5f63c8a960fb5b88f:apps/api/tests/test_anthropic_client.py:generic-api-key:201
+d50c1ae9cc9dc16ee172ff315f38d9f38eb60a39:apps/api/tests/test_anthropic_client.py:generic-api-key:137
+d50c1ae9cc9dc16ee172ff315f38d9f38eb60a39:.env.example:generic-api-key:69
+df66d086438c9109f14211b1619be2f0c1eb6e29:deploy/smoke-test.sh:generic-api-key:15
+850c14682780ce297990fd4e9a9d27352d3dce8f:apps/web/tests/fixtures/overview.json:generic-api-key:148
+82368b314869b64792bf9ea994dab645b36324d4:apps/api/tests/conftest.py:generic-api-key:17
