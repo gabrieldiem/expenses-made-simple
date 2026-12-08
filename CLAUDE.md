@@ -2,7 +2,7 @@
 
 **Expenses made simple** (repo `expense-simple`) shows a person where their money goes, with lots of charts, in more than one currency (pesos and dollars first: it's built for someone living in Argentina). Purchases come in three ways: typed in by hand, dropped in as a card statement (PDF or picture) that a small AI vision model copies into a markdown table, or the demo seed. A **merchant memory** learns what every odd card descriptor means: the AI guesses, the person confirms once, and every past and future purchase follows. The app is bilingual (English and Argentine Spanish) and works on phones and desktops.
 
-`apps/api/CLAUDE.md` and `apps/web/CLAUDE.md` hold the rules for each app. They load automatically when you work inside that folder. Later work and technical debt live in `BACKLOG.md` (`EXS-N` items).
+`apps/api/CLAUDE.md` and `apps/web/CLAUDE.md` hold the rules for each app. They load automatically when you work inside that folder. Later work and technical debt live in the Expenses-made-simple project in Plane (`EXPENSESMA-N` items, through the `plane` MCP server), mirrored in `BACKLOG.md` as the local backup.
 
 The structure and working rules copy gymbros (`gabrieldiem/gymbros`). When something isn't covered here, do what gymbros does.
 
@@ -99,7 +99,7 @@ Don't keep tests that repeat another's equivalence class, re-check framework val
 ## Commits and pull requests
 
 - **Commit titles** follow Conventional Commits, in plain language: `fix(web): the currency picker keeps the month you were on`. Types: `feat`, `fix`, `perf`, `refactor`, `test`, `docs`, `chore`, `ci`. Scopes: `api`, `web`, `infra`, `e2e`, `docs`, `backlog`.
-- **Commit bodies,** when the title isn't enough, say why, and name the backlog item (`EXS-N`).
+- **Commit bodies,** when the title isn't enough, say why, and name the backlog item (`EXPENSESMA-N`).
 - **The PR body** starts with the problem in a sentence or two, then how you fixed it. Then `## Verification` (proof, screenshots), `Tests kept:` (or `none`), `## What could break`, and finally the model and harness that did the work.
 - **No AI attribution in commits.** No `Co-Authored-By: Claude …` trailer and no "Generated with" line. The model and harness line at the end of a PR body is the only attribution.
 - **UI changes** need before and after screenshots at 390×844 (and 1440×900 when the desktop layout changed). Never commit PR-only screenshots; they go in `apps/web/test-results/screens/` (gitignored).
@@ -118,7 +118,7 @@ Most code changes need no documentation change. Agents can read the code.
 
 | Skill | Use it when |
 |---|---|
-| `backlog` | You notice something out of scope, or the user says "pick something from the backlog" |
+| `backlog` | You notice something out of scope, the user says "pick something from the backlog", or they added items in Plane |
 | `run-stack` | Starting the app, checking a change end to end, taking UI screenshots |
 | `new-feature` | Adding a feature that spans DB → service → route → web → i18n |
 
