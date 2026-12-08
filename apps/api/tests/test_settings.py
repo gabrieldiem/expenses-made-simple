@@ -86,3 +86,13 @@ def test_bedrock_needs_a_real_region(monkeypatch):
 def test_true_false_settings_take_env_overrides(monkeypatch):
     monkeypatch.setenv("AI_REQUIRE_ZDR", "false")
     assert Settings().ai_require_zdr is False
+
+
+def test_google_cloud_needs_a_project_and_a_served_location(monkeypatch):
+    monkeypatch.setenv("AI_PROVIDER", "vertex")
+    with pytest.raises(ValueError, match="VERTEX_PROJECT_ID"):
+        Settings()
+    monkeypatch.setenv("VERTEX_PROJECT_ID", "expenses-made-simple")
+    monkeypatch.setenv("VERTEX_LOCATION", "us-east1")
+    with pytest.raises(ValueError, match="VERTEX_LOCATION"):
+        Settings()

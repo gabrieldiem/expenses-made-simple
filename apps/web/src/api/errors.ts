@@ -32,6 +32,7 @@ const CODE_MESSAGES: Record<string, MessageKey> = {
   image_too_large: 'err_image_too_large',
   image_not_supported: 'err_image_not_supported',
   invalid_emoji: 'err_invalid_emoji',
+  ai_keys_not_used: 'err_ai_keys_not_used',
   merchant_not_found: 'err_merchant_not_found',
   unexpected: 'err_generic',
 };

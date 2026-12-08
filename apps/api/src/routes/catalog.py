@@ -30,6 +30,7 @@ async def catalog(settings: Settings = Depends(get_settings)) -> CatalogResponse
                 id=p.id,
                 name=p.name,
                 key_hint=p.key_hint,
+                takes_keys=p.takes_keys,
                 model=_model(p.model),
                 server_key=p.id in defaults.server_keys,
                 server_key_has_zdr=p.id in defaults.server_keys

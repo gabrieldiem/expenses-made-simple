@@ -109,3 +109,18 @@ async def test_on_bedrock_the_server_key_needs_no_data_retention_and_an_anthropi
     assert checked.status_code == 204, checked.text
     [(_, call, _)] = [c for c in ai.calls if c[0] == "check"]
     assert (call.api_key, call.model) == ("ABSK-server", "anthropic.claude-haiku-5-5")
+
+
+async def test_on_google_cloud_the_server_signs_in_and_no_key_can_be_saved(
+    client, me, ai, monkeypatch
+):
+    monkeypatch.setattr("dependencies.settings.ai_provider", "vertex")
+    monkeypatch.setattr("dependencies.settings.vertex_project_id", "expenses-made-simple")
+    view = (await client.get("/api/ai")).json()
+    assert (view["provider"], view["key_source"], view["zdr_ok"]) == ("vertex", "server", False)
+    refused = await client.put("/api/ai/key", json={"api_key": "AIza-some-google-key"})
+    assert refused.json()["detail"]["code"] == "ai_keys_not_used"
+    monkeypatch.setattr("dependencies.settings.vertex_no_data_retention", True)
+    assert (await client.get("/api/ai")).json()["zdr_ok"] is True
+    [vertex] = (await client.get("/api/catalog")).json()["providers"]
+    assert (vertex["takes_keys"], vertex["model"]["id"]) == (False, "claude-haiku-5-5")

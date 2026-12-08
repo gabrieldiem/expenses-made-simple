@@ -334,6 +334,21 @@ export const en = {
   zdr_server_missing_bedrock:
     'This server’s Bedrock account isn’t marked as “No data retention” (BEDROCK_NO_DATA_RETENTION). Statements won’t be read until it is.',
   zdr_link_bedrock: 'Bedrock data retention',
+  key_signed_in:
+    'Signed in with this server’s {provider} credentials. There’s no key to save here.',
+  key_not_signed_in: 'This server has no {provider} credentials yet, so statements can’t be read.',
+  ai_runs_on_vertex:
+    'Through {provider}: Google runs the model, signed in with this server’s credentials.',
+  zdr_title_vertex: 'No data retention',
+  zdr_body_vertex:
+    'On Google Cloud, Claude Haiku keeps nothing by default: no abuse-monitoring logs, as long as the project stays on Standard use cases and request-response logging stays off. This app can’t check those settings, so the server’s operator vouches for them.',
+  zdr_server_ok_vertex: 'This server’s Google Cloud project is marked as keeping nothing.',
+  zdr_server_missing_vertex:
+    'This server’s Google Cloud project isn’t marked as keeping nothing (VERTEX_NO_DATA_RETENTION). Statements won’t be read until it is.',
+  zdr_missing_vertex:
+    'Statements won’t be read until the project is marked as keeping nothing. CSV and Excel files with known columns still import.',
+  zdr_confirm_vertex: 'My Google Cloud project keeps nothing',
+  zdr_link_vertex: 'Google Cloud and zero data retention',
   privacy_title: 'What’s kept',
   privacy_body:
     'Statements are read in memory and dropped right after. Only the purchases you add are saved. Neither the file nor what the AI answered is stored or logged.',
@@ -430,6 +445,8 @@ export const en = {
   err_image_not_supported: 'Use a PNG, JPEG, WebP or GIF picture.',
   err_invalid_emoji: 'That isn’t a single emoji.',
   err_merchant_not_found: 'That merchant isn’t there anymore.',
+  err_ai_keys_not_used:
+    'This server signs in to its AI provider on its own: there’s no key to save.',
   err_load: 'Couldn’t load this.',
 } as const;
 

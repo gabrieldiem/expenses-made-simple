@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 
-from clients.anthropic_client import AnthropicGateway
+from clients.anthropic_client import AnthropicGateway, VertexTarget
 from clients.google_oauth_client import GoogleOAuthClient
 from clock import local_today, utc_now
 from db.repositories.ai_settings_repository import AiSettingsRepository
@@ -75,7 +75,13 @@ ai_gateways: dict[str, AiGateway] = {
     "bedrock": AnthropicGateway(
         logger, base_url=provider("bedrock").endpoint.format(region=settings.bedrock_region)
     ),
+    "vertex": AnthropicGateway(
+        logger, vertex=VertexTarget(settings.vertex_project_id, settings.vertex_location)
+    ),
 }
+
+# Google Cloud signs in with the server's own credentials, so this stands in for a key.
+GOOGLE_CREDENTIALS = "google-application-default-credentials"
 # Imports waiting to be added or discarded, in this process's memory only (pending_imports.py).
 pending_imports = PendingImports(
     utc_now, timedelta(minutes=settings.imports_keep_minutes), settings.imports_max_pending
@@ -201,7 +207,11 @@ def get_export_service(session: AsyncSession = DB_SESSION) -> ExportService:
 
 def ai_defaults() -> AiDefaults:
     """settings.json → ai, and the server-wide key."""
-    keys = {"anthropic": settings.anthropic_api_key, "bedrock": settings.bedrock_api_key}
+    keys = {
+        "anthropic": settings.anthropic_api_key,
+        "bedrock": settings.bedrock_api_key,
+        "vertex": GOOGLE_CREDENTIALS if settings.vertex_project_id else "",
+    }
     return AiDefaults(
         provider=settings.ai_provider,
         model=provider(settings.ai_provider).model.id,
@@ -213,6 +223,7 @@ def ai_defaults() -> AiDefaults:
         server_key_has_zdr={
             "anthropic": settings.anthropic_key_has_zdr,
             "bedrock": settings.bedrock_no_data_retention,
+            "vertex": settings.vertex_no_data_retention,
         },
     )
 

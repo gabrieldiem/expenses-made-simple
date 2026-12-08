@@ -19,6 +19,8 @@ from dotenv import load_dotenv
 load_dotenv()
 
 APP_ENVS = ("development", "test", "production")
+# Claude Haiku 5.5 on Google Cloud is served from global or multi-region endpoints only.
+VERTEX_LOCATIONS = ("global", "us", "eu")
 
 
 class Settings:
@@ -60,6 +62,12 @@ class Settings:
     bedrock_api_key: str = ""
     bedrock_region: str = "us-east-1"
     bedrock_no_data_retention: bool = False
+    # Google Cloud (Vertex AI): the project, the location (global, us or eu), and whether the
+    # operator vouches that nothing retains data (Standard use cases, no request logging). The
+    # credentials are Google's Application Default Credentials (GOOGLE_APPLICATION_CREDENTIALS).
+    vertex_project_id: str = ""
+    vertex_location: str = "global"
+    vertex_no_data_retention: bool = False
 
     # --- Tuning (settings.json, env overrides) ---
     # Where "today" is: which day a purchase falls on and when a month ends.
@@ -203,6 +211,11 @@ class Settings:
         self.bedrock_no_data_retention = self._env_bool(
             "BEDROCK_NO_DATA_RETENTION", self.bedrock_no_data_retention
         )
+        self.vertex_project_id = os.getenv("VERTEX_PROJECT_ID", self.vertex_project_id).strip()
+        self.vertex_location = os.getenv("VERTEX_LOCATION", self.vertex_location).strip()
+        self.vertex_no_data_retention = self._env_bool(
+            "VERTEX_NO_DATA_RETENTION", self.vertex_no_data_retention
+        )
         for key in self._JSON_KEYS:
             setattr(self, key, self._env_override(key))
 
@@ -247,6 +260,10 @@ class Settings:
             raise ValueError(f"ai.provider isn't offered: {error}") from error
         if not re.fullmatch(r"[a-z]{2}(-[a-z]+)+-\d", self.bedrock_region):
             raise ValueError("BEDROCK_REGION must be an AWS region like us-east-1")
+        if self.vertex_location not in VERTEX_LOCATIONS:
+            raise ValueError(f"VERTEX_LOCATION must be one of {VERTEX_LOCATIONS}")
+        if self.ai_provider == "vertex" and not self.vertex_project_id:
+            raise ValueError("AI_PROVIDER=vertex needs VERTEX_PROJECT_ID")
 
     def _validate_production(self) -> None:
         if len(self.session_secret) < 32 or len(self.encryption_secret) < 32:

@@ -37,6 +37,8 @@ export type AiProvider = {
   id: string;
   name: string;
   key_hint: string;
+  /** False when the server signs in on its own (Google Cloud): no key box in Settings. */
+  takes_keys: boolean;
   model: AiModel;
   server_key: boolean;
   server_key_has_zdr: boolean;

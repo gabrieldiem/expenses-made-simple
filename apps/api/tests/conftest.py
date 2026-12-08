@@ -28,7 +28,20 @@ os.environ["GOOGLE_CLIENT_ID"] = "test-client-id"
 os.environ["GOOGLE_CLIENT_SECRET"] = "test-client-secret"
 os.environ["PUBLIC_URL"] = "https://app.example.com"
 os.environ["ALLOWED_EMAILS"] = ""
-os.environ["ANTHROPIC_API_KEY"] = ""
+# The AI setup is the tests' own: Anthropic, no server keys, nothing vouched for. A developer's
+# .env (a Bedrock or Google Cloud setup) must not change what the tests expect.
+for _name, _value in {
+    "AI_PROVIDER": "anthropic",
+    "ANTHROPIC_API_KEY": "",
+    "ANTHROPIC_KEY_HAS_ZDR": "false",
+    "AWS_BEARER_TOKEN_BEDROCK": "",
+    "BEDROCK_REGION": "us-east-1",
+    "BEDROCK_NO_DATA_RETENTION": "false",
+    "VERTEX_PROJECT_ID": "",
+    "VERTEX_LOCATION": "global",
+    "VERTEX_NO_DATA_RETENTION": "false",
+}.items():
+    os.environ[_name] = _value
 os.environ["CALENDAR_TIME_ZONE"] = "America/Argentina/Buenos_Aires"
 
 # pylint: disable=wrong-import-position,redefined-outer-name

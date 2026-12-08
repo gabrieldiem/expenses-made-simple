@@ -308,12 +308,14 @@ function MoneyCard({ me, catalog }: { me: Me; catalog: Catalog }) {
 const ZDR_DOCS: Record<string, string> = {
   anthropic: 'https://platform.claude.com/docs/en/manage-claude/api-and-data-retention',
   bedrock: 'https://docs.aws.amazon.com/bedrock/latest/userguide/data-retention.html',
+  vertex:
+    'https://docs.cloud.google.com/vertex-ai/generative-ai/docs/vertex-ai-zero-data-retention',
 };
 
 /** The same message, worded for the provider: on Bedrock, retention is the AWS account's
  * setting and Anthropic never sees the request. */
 const forProvider = (key: string, provider: string) =>
-  (provider === 'bedrock' ? `${key}_bedrock` : key) as MessageKey;
+  (provider === 'anthropic' ? key : `${key}_${provider}`) as MessageKey;
 
 function AiCard({ ai, catalog }: { ai: AiSettings; catalog: Catalog }) {
   const { t, numbers } = useI18n();
@@ -321,18 +323,20 @@ function AiCard({ ai, catalog }: { ai: AiSettings; catalog: Catalog }) {
   const saveKey = useSaveAiKey();
   const forget = useForgetAiKey();
   const check = useCheckAi();
-  const [key, setKey] = useState('');
-  const [show, setShow] = useState(false);
   const [ask, setAsk] = useState(ai.ask_below);
   const provider = catalog.providers.find((p) => p.id === ai.provider) ?? catalog.providers[0];
   if (!provider) return null;
-  const keyStatus: MessageKey = ai.key_unreadable
-    ? 'key_unreadable'
-    : ai.key_source === 'yours'
-      ? 'key_yours'
-      : ai.key_source === 'server'
-        ? 'key_server'
-        : 'key_none';
+  const keyStatus: MessageKey = !provider.takes_keys
+    ? ai.key_source === 'server'
+      ? 'key_signed_in'
+      : 'key_not_signed_in'
+    : ai.key_unreadable
+      ? 'key_unreadable'
+      : ai.key_source === 'yours'
+        ? 'key_yours'
+        : ai.key_source === 'server'
+          ? 'key_server'
+          : 'key_none';
   return (
     <Section id="ai" title="set_ai" sub="set_ai_sub" index={2}>
       <div className={styles.model}>
@@ -350,40 +354,15 @@ function AiCard({ ai, catalog }: { ai: AiSettings; catalog: Catalog }) {
           </p>
         </div>
       </div>
-      <label className={ui.field} htmlFor="ai-key">
-        {t('set_key')}
-      </label>
-      <form
-        className={styles.row}
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (key.trim().length >= 8) saveKey.mutate(key.trim(), { onSuccess: () => setKey('') });
-        }}
-      >
-        <input
-          id="ai-key"
-          className={cx(ui.input, 'mono')}
-          style={{ flex: 1, minWidth: 180, fontSize: 12.5 }}
-          type={show ? 'text' : 'password'}
-          autoComplete="off"
-          spellCheck={false}
-          placeholder={provider.key_hint}
-          value={key}
-          onChange={(event) => setKey(event.target.value)}
+      {provider.takes_keys && (
+        <KeyForm
+          hint={provider.key_hint}
+          saving={saveKey.isPending}
+          onSave={(value, done) => saveKey.mutate(value, { onSuccess: done })}
         />
-        <Button onClick={() => setShow((s) => !s)}>
-          {t(show ? 'set_key_hide' : 'set_key_show')}
-        </Button>
-        <Button
-          type="submit"
-          variant="primary"
-          disabled={key.trim().length < 8 || saveKey.isPending}
-        >
-          {t('set_key_save')}
-        </Button>
-      </form>
+      )}
       <p className={styles.status} role="status">
-        {t(keyStatus, { hint: ai.key_hint ?? '' })}
+        {t(keyStatus, { hint: ai.key_hint ?? '', provider: provider.name })}
       </p>
       <div className={styles.row} style={{ marginTop: 8 }}>
         <Button
@@ -413,6 +392,77 @@ function AiCard({ ai, catalog }: { ai: AiSettings; catalog: Catalog }) {
         </span>
       </div>
       <ZdrBlock ai={ai} onConfirm={(value) => choose.mutate({ zdr_confirmed: value })} />
+      <AskAndPrivacy
+        ai={ai}
+        ask={ask}
+        setAsk={setAsk}
+        choose={(v) => choose.mutate({ ask_below: v })}
+      />
+    </Section>
+  );
+}
+
+/** Where a person pastes their own key, for providers that take one. */
+function KeyForm({
+  hint,
+  saving,
+  onSave,
+}: {
+  hint: string;
+  saving: boolean;
+  onSave: (key: string, done: () => void) => void;
+}) {
+  const { t } = useI18n();
+  const [key, setKey] = useState('');
+  const [show, setShow] = useState(false);
+  return (
+    <>
+      <label className={ui.field} htmlFor="ai-key">
+        {t('set_key')}
+      </label>
+      <form
+        className={styles.row}
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (key.trim().length >= 8) onSave(key.trim(), () => setKey(''));
+        }}
+      >
+        <input
+          id="ai-key"
+          className={cx(ui.input, 'mono')}
+          style={{ flex: 1, minWidth: 180, fontSize: 12.5 }}
+          type={show ? 'text' : 'password'}
+          autoComplete="off"
+          spellCheck={false}
+          placeholder={hint}
+          value={key}
+          onChange={(event) => setKey(event.target.value)}
+        />
+        <Button onClick={() => setShow((s) => !s)}>
+          {t(show ? 'set_key_hide' : 'set_key_show')}
+        </Button>
+        <Button type="submit" variant="primary" disabled={key.trim().length < 8 || saving}>
+          {t('set_key_save')}
+        </Button>
+      </form>
+    </>
+  );
+}
+
+function AskAndPrivacy({
+  ai,
+  ask,
+  setAsk,
+  choose,
+}: {
+  ai: AiSettings;
+  ask: number;
+  setAsk: (value: number) => void;
+  choose: (value: number) => void;
+}) {
+  const { t } = useI18n();
+  return (
+    <>
       <div className={styles.task}>
         <b>{t('set_ask')}</b>
         <p>{t('set_ask_body')}</p>
@@ -425,8 +475,8 @@ function AiCard({ ai, catalog }: { ai: AiSettings; catalog: Catalog }) {
             value={ask}
             aria-label={t('set_ask')}
             onChange={(event) => setAsk(Number(event.target.value))}
-            onPointerUp={() => ask !== ai.ask_below && choose.mutate({ ask_below: ask })}
-            onKeyUp={() => ask !== ai.ask_below && choose.mutate({ ask_below: ask })}
+            onPointerUp={() => ask !== ai.ask_below && choose(ask)}
+            onKeyUp={() => ask !== ai.ask_below && choose(ask)}
           />
           <b className="num" style={{ minWidth: 80, textAlign: 'right' }}>
             {t('set_ask_value', { pct: ask })}
@@ -440,7 +490,7 @@ function AiCard({ ai, catalog }: { ai: AiSettings; catalog: Catalog }) {
         </b>
         <p>{t('privacy_body')}</p>
       </div>
-    </Section>
+    </>
   );
 }
 

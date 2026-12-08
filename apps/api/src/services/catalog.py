@@ -61,6 +61,8 @@ class AiProvider:
     id: str
     name: str
     key_hint: str
+    # False when the server signs in on its own (Google credentials): no key in Settings.
+    takes_keys: bool
     endpoint: str
     model: AiModel
 
@@ -102,6 +104,7 @@ def load_providers() -> tuple[AiProvider, ...]:
             id=item["id"],
             name=item["name"],
             key_hint=item["key_hint"],
+            takes_keys=bool(item["takes_keys"]),
             endpoint=item["endpoint"],
             model=_model(item["model"]),
         )

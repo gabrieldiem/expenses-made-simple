@@ -152,3 +152,7 @@ class ImageNotSupported(DomainError):
 
 class InvalidEmoji(DomainError):
     """A merchant's emoji is one visible character (an emoji, maybe with modifiers)."""
+
+
+class AiKeysNotUsed(DomainError):
+    """This server signs in to its AI provider on its own (Google Cloud): there's no key to save."""

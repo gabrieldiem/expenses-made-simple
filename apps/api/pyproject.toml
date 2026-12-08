@@ -21,7 +21,7 @@ uvloop = "^0.23.0"
 httpx = "^0.29.0"
 email-validator = ">=2.4,<3"
 tzdata = ">=2025.2"
-anthropic = "^2.18.0"
+anthropic = {version = "^2.18.0", extras = ["vertex"]}
 cryptography = "^51.0.1"
 pypdf = "^7.3.1"
 openpyxl = "^3.1.5"

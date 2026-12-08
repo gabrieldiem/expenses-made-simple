@@ -34,6 +34,7 @@ class AiProviderResponse(BaseModel):
     id: str
     name: str
     key_hint: str
+    takes_keys: bool
     model: AiModelResponse
     server_key: bool
     server_key_has_zdr: bool

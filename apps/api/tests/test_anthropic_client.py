@@ -6,7 +6,7 @@ import json
 import httpx2
 import pytest
 
-from clients.anthropic_client import AnthropicGateway
+from clients.anthropic_client import AnthropicGateway, VertexTarget
 from dependencies import logger
 from services.ai_types import AiCall, Document, Usage
 from services.errors import AiBusy, AiKeyRejected, AiRefused
@@ -144,3 +144,47 @@ async def test_on_bedrock_the_same_request_goes_to_aws_with_the_bedrock_key():
     assert _body(seen)["model"] == "anthropic.claude-haiku-5-5"
     check = json.loads(seen[1].content)
     assert check["messages"] == [{"role": "user", "content": "Reply with OK."}]
+
+
+@pytest.mark.parametrize(
+    ("location", "host"),
+    [("global", "aiplatform.googleapis.com"), ("us", "aiplatform.us.rep.googleapis.com")],
+)
+async def test_on_google_cloud_the_request_goes_to_the_projects_claude(location, host):
+    seen: list[httpx2.Request] = []
+
+    def handle(request: httpx2.Request) -> httpx2.Response:
+        seen.append(request)
+        return httpx2.Response(200, json=_message("| Date |"))
+
+    gateway = AnthropicGateway(
+        logger,
+        transport=httpx2.MockTransport(handle),
+        max_retries=0,
+        vertex=VertexTarget("expenses-made-simple", location, access_token="ya29.test"),
+    )
+    call = AiCall("google-application-default-credentials", "claude-haiku-5-5", 16000, "low")
+    await gateway.read_statement(call, "05-Dic-25 FARMACITY 215 12.400,00", "Copy it.")
+    await gateway.check(call)
+    assert {str(r.url) for r in seen} == {
+        f"https://{host}/v1/projects/expenses-made-simple/locations/{location}"
+        "/publishers/anthropic/models/claude-haiku-5-5:rawPredict"
+    }
+    assert seen[0].headers["authorization"] == "Bearer ya29.test"
+    assert json.loads(seen[1].content)["messages"] == [
+        {"role": "user", "content": "Reply with OK."}
+    ]
+
+
+async def test_missing_google_credentials_read_as_a_rejected_key(monkeypatch):
+    from google.auth.exceptions import (
+        DefaultCredentialsError,
+    )  # pylint: disable=import-outside-toplevel
+
+    def no_credentials(*_args, **_kwargs):
+        raise DefaultCredentialsError("no ADC")
+
+    monkeypatch.setattr("google.auth.default", no_credentials)
+    gateway = AnthropicGateway(logger, max_retries=0, vertex=VertexTarget("p", "global"))
+    with pytest.raises(AiKeyRejected):
+        await gateway.check(AiCall("x", "claude-haiku-5-5", 16, "low"))

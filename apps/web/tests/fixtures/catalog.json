@@ -55,7 +55,8 @@
         }
       },
       "server_key": false,
-      "server_key_has_zdr": false
+      "server_key_has_zdr": false,
+      "takes_keys": true
     }
   ],
   "max_file_mb": 20,

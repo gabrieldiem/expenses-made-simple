@@ -343,6 +343,23 @@ export const es: Messages = {
   zdr_server_missing_bedrock:
     'La cuenta de Bedrock de este servidor no está marcada como “No data retention” (BEDROCK_NO_DATA_RETENTION). No se leen resúmenes hasta que lo esté.',
   zdr_link_bedrock: 'Retención de datos en Bedrock',
+  key_signed_in:
+    'Conectado con las credenciales de {provider} de este servidor. Acá no hay ninguna clave para guardar.',
+  key_not_signed_in:
+    'Este servidor todavía no tiene credenciales de {provider}, así que no se pueden leer resúmenes.',
+  ai_runs_on_vertex:
+    'A través de {provider}: Google corre el modelo, con las credenciales de este servidor.',
+  zdr_title_vertex: 'Sin retención de datos',
+  zdr_body_vertex:
+    'En Google Cloud, Claude Haiku no guarda nada por defecto: sin registros de abuso, siempre que el proyecto siga en “Standard use cases” y el registro de pedidos y respuestas siga apagado. Esta app no puede verificar esas opciones, así que las garantiza quien administra el servidor.',
+  zdr_server_ok_vertex:
+    'El proyecto de Google Cloud de este servidor está marcado como que no guarda nada.',
+  zdr_server_missing_vertex:
+    'El proyecto de Google Cloud de este servidor no está marcado como que no guarda nada (VERTEX_NO_DATA_RETENTION). No se leen resúmenes hasta que lo esté.',
+  zdr_missing_vertex:
+    'No se va a leer ningún resumen hasta que el proyecto esté marcado como que no guarda nada. Los CSV y Excel con columnas conocidas se importan igual.',
+  zdr_confirm_vertex: 'Mi proyecto de Google Cloud no guarda nada',
+  zdr_link_vertex: 'Google Cloud y la retención cero de datos',
   privacy_title: 'Qué se guarda',
   privacy_body:
     'Los resúmenes se leen en memoria y se descartan enseguida. Solo se guardan las compras que agregás. Ni el archivo ni lo que respondió la IA se guardan ni quedan en los logs.',
@@ -439,5 +456,7 @@ export const es: Messages = {
   err_image_not_supported: 'Usá una imagen PNG, JPEG, WebP o GIF.',
   err_invalid_emoji: 'Eso no es un solo emoji.',
   err_merchant_not_found: 'Ese comercio ya no está.',
+  err_ai_keys_not_used:
+    'Este servidor se conecta solo a su proveedor de IA: no hay ninguna clave para guardar.',
   err_load: 'No se pudo cargar.',
 };

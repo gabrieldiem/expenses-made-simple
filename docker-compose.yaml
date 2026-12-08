@@ -73,6 +73,9 @@ services:
       AWS_BEARER_TOKEN_BEDROCK: ${AWS_BEARER_TOKEN_BEDROCK:-}
       BEDROCK_REGION: ${BEDROCK_REGION:-us-east-1}
       BEDROCK_NO_DATA_RETENTION: ${BEDROCK_NO_DATA_RETENTION:-false}
+      VERTEX_PROJECT_ID: ${VERTEX_PROJECT_ID:-}
+      VERTEX_LOCATION: ${VERTEX_LOCATION:-global}
+      VERTEX_NO_DATA_RETENTION: ${VERTEX_NO_DATA_RETENTION:-false}
     healthcheck:
       # /health runs a query and answers 503 if the database is down, which fails urlopen.
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/health', timeout=5)"]

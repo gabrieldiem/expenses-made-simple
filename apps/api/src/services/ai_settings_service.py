@@ -10,7 +10,7 @@ from db.tables.user import User
 from services.ai_types import AiCall, AiGateway
 from services.catalog import AiModel
 from services.catalog import provider as find_provider
-from services.errors import AiNotConfigured, AiZdrUnconfirmed, UnknownProvider
+from services.errors import AiKeysNotUsed, AiNotConfigured, AiZdrUnconfirmed, UnknownProvider
 from services.secret_box import SecretBox, key_hint
 
 _READING_EFFORT = "low"
@@ -94,6 +94,8 @@ class AiSettingsService:
         is never sent to Bedrock, nor the other way round."""
         if not row.api_key_encrypted or row.provider != self._defaults.provider:
             return None
+        if not find_provider(self._defaults.provider).takes_keys:
+            return None
         return self._box.open(row.api_key_encrypted)
 
     def _source(self, row: AiSettings) -> str:
@@ -144,6 +146,8 @@ class AiSettingsService:
     async def save_key(self, user: User, api_key: str) -> AiView:
         """Seal and store their key. A new key may belong to another organization, so the ZDR
         confirmation starts over."""
+        if not find_provider(self._defaults.provider).takes_keys:
+            raise AiKeysNotUsed(self._defaults.provider)
         row = await self._row(user)
         row.provider = self._defaults.provider
         row.api_key_encrypted = self._box.seal(api_key.strip())
