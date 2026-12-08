@@ -1,0 +1,13 @@
+{
+  "categories": [
+    { "id": "groceries", "name": "Groceries", "color": 1 },
+    { "id": "dining", "name": "Dining", "color": 2 },
+    { "id": "transport", "name": "Transport", "color": 3 },
+    { "id": "shopping", "name": "Shopping", "color": 4 },
+    { "id": "subscriptions", "name": "Subscriptions", "color": 5 },
+    { "id": "health", "name": "Health", "color": 6 },
+    { "id": "home", "name": "Home & bills", "color": 7 },
+    { "id": "travel", "name": "Travel", "color": 8 }
+  ],
+  "unsorted": { "id": "unsorted", "name": "Unsorted", "color": 0 }
+}

@@ -1,0 +1,51 @@
+"""Domain exception → HTTP error with a machine-readable code (`{"detail": {"code": ...}}`)."""
+
+from fastapi import Request, status
+from fastapi.responses import JSONResponse
+
+from services import errors as e
+
+_STATUS_AND_CODE: dict[type[Exception], tuple[int, str]] = {
+    e.NotAuthenticated: (status.HTTP_401_UNAUTHORIZED, "not_authenticated"),
+    e.SignUpClosed: (status.HTTP_403_FORBIDDEN, "sign_up_closed"),
+    e.DeleteNotConfirmed: (status.HTTP_422_UNPROCESSABLE_CONTENT, "delete_not_confirmed"),
+    e.UnknownCurrency: (status.HTTP_422_UNPROCESSABLE_CONTENT, "unknown_currency"),
+    e.UnknownCategory: (status.HTTP_422_UNPROCESSABLE_CONTENT, "unknown_category"),
+    e.InvalidMonth: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_month"),
+    e.InvalidAmount: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_amount"),
+    e.DateOutOfRange: (status.HTTP_422_UNPROCESSABLE_CONTENT, "date_out_of_range"),
+    e.TransactionNotFound: (status.HTTP_404_NOT_FOUND, "transaction_not_found"),
+    e.MerchantNotFound: (status.HTTP_404_NOT_FOUND, "merchant_not_found"),
+    e.PaymentMethodNotFound: (status.HTTP_404_NOT_FOUND, "payment_method_not_found"),
+    e.PaymentMethodNameTaken: (status.HTTP_409_CONFLICT, "payment_method_name_taken"),
+    e.RuleNotFound: (status.HTTP_404_NOT_FOUND, "rule_not_found"),
+    e.TooManyRules: (status.HTTP_409_CONFLICT, "too_many_rules"),
+    e.ImportNotFound: (status.HTTP_404_NOT_FOUND, "import_not_found"),
+    e.ImportNotReady: (status.HTTP_409_CONFLICT, "import_not_ready"),
+    e.FileTooLarge: (status.HTTP_413_CONTENT_TOO_LARGE, "file_too_large"),
+    e.FileNotSupported: (status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "file_not_supported"),
+    e.UnknownModel: (status.HTTP_422_UNPROCESSABLE_CONTENT, "unknown_model"),
+    e.UnknownProvider: (status.HTTP_422_UNPROCESSABLE_CONTENT, "unknown_provider"),
+    e.AiNotConfigured: (status.HTTP_409_CONFLICT, "ai_not_configured"),
+    e.AiKeyRejected: (status.HTTP_422_UNPROCESSABLE_CONTENT, "ai_key_rejected"),
+    e.AiBusy: (status.HTTP_429_TOO_MANY_REQUESTS, "ai_busy"),
+    e.AiUnavailable: (status.HTTP_503_SERVICE_UNAVAILABLE, "ai_unavailable"),
+    e.AiRefused: (status.HTTP_422_UNPROCESSABLE_CONTENT, "ai_refused"),
+    e.AiRequestRejected: (status.HTTP_422_UNPROCESSABLE_CONTENT, "ai_request_rejected"),
+    e.StatementUnreadable: (status.HTTP_422_UNPROCESSABLE_CONTENT, "statement_unreadable"),
+}
+
+
+async def handle_domain_error(_request: Request, error: Exception) -> JSONResponse:
+    """Registered on the app for DomainError. Unmapped domain errors are a bug: re-raise."""
+    mapped = _STATUS_AND_CODE.get(type(error))
+    if mapped is None:
+        raise error
+    status_code, code = mapped
+    return JSONResponse(status_code=status_code, content={"detail": {"code": code}})
+
+
+def error_code(error: Exception) -> str | None:
+    """The machine code a domain error answers with, or None if it isn't mapped."""
+    mapped = _STATUS_AND_CODE.get(type(error))
+    return mapped[1] if mapped else None

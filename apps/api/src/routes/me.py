@@ -1,0 +1,67 @@
+"""The signed-in person: profile, download my data, delete the account."""
+
+from typing import Literal
+
+from fastapi import APIRouter, Depends, Response, status
+from fastapi.responses import JSONResponse
+
+from db.tables.user import User
+from dependencies import get_current_user, get_export_service, get_profile_service, get_settings
+from models.errors import error_responses
+from models.mappers import to_me
+from models.me import DeleteMeRequest, MeResponse, UpdateMeRequest
+from routes.session_cookie import clear_session_cookie
+from services.export_service import ExportService
+from services.profile_service import ProfileChanges, ProfileService
+from settings import Settings
+
+router = APIRouter(prefix="/me", tags=["Me"])
+
+
+@router.get("", response_model=MeResponse, responses=error_responses(401))
+async def get_me(user: User = Depends(get_current_user)) -> MeResponse:
+    """Who is signed in."""
+    return to_me(user)
+
+
+@router.patch("", response_model=MeResponse, responses=error_responses(401, 422))
+async def update_me(
+    body: UpdateMeRequest,
+    user: User = Depends(get_current_user),
+    profiles: ProfileService = Depends(get_profile_service),
+) -> MeResponse:
+    """Change the profile. Everything but the language feeds the AI prompts."""
+    changes = ProfileChanges(**body.model_dump(exclude_unset=True))
+    return to_me(await profiles.update(user, changes))
+
+
+@router.delete("", status_code=status.HTTP_204_NO_CONTENT, responses=error_responses(401, 422))
+async def delete_me(
+    body: DeleteMeRequest,
+    response: Response,
+    user: User = Depends(get_current_user),
+    profiles: ProfileService = Depends(get_profile_service),
+    settings: Settings = Depends(get_settings),
+) -> None:
+    """Delete the account and everything in it. Type your email to confirm."""
+    await profiles.delete(user, body.confirm_email)
+    clear_session_cookie(response, settings)
+
+
+@router.get("/export", responses=error_responses(401))
+async def export(
+    format: Literal["json", "csv"] = "json",  # pylint: disable=redefined-builtin
+    user: User = Depends(get_current_user),
+    exports: ExportService = Depends(get_export_service),
+) -> Response:
+    """Everything as JSON (`format`, `version` inside), or the purchases as CSV."""
+    if format == "csv":
+        return Response(
+            await exports.as_csv(user),
+            media_type="text/csv; charset=utf-8",
+            headers={"Content-Disposition": 'attachment; filename="expenses.csv"'},
+        )
+    return JSONResponse(
+        await exports.as_json(user),
+        headers={"Content-Disposition": 'attachment; filename="expenses.json"'},
+    )

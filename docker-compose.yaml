@@ -1,0 +1,102 @@
+# expense-simple (prod): postgres + api (uvicorn workers) + web (nginx serving the React build and
+# proxying /api to the api). Only the web container publishes a port; the browser talks to one
+# origin, so there is no CORS.
+#
+#   make prod → http://localhost:8081
+
+name: expense-simple
+
+services:
+  postgres:
+    container_name: expense-simple-postgres
+    image: postgres:18-alpine
+    restart: unless-stopped
+    # Sized for a small box shared with other stacks: small buffers, room for the api's pool
+    # (DB_POOL_SIZE + DB_MAX_OVERFLOW) plus migrations, one I/O worker.
+    command:
+      - postgres
+      - -c
+      - shared_buffers=32MB
+      - -c
+      - max_connections=20
+      - -c
+      - io_workers=1
+      - -c
+      - maintenance_work_mem=16MB
+      - -c
+      - effective_cache_size=128MB
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -q -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB} && psql -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB} -tAc 'select 1' >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+      start_interval: 1s
+    mem_limit: 256m
+
+  api:
+    container_name: expense-simple-api
+    image: expense-simple-api
+    build:
+      context: ./apps/api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      # Always production here, whatever .env says: settings then demand real secrets.
+      APP_ENV: production
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      WEB_CONCURRENCY: ${WEB_CONCURRENCY:-1}
+      API_DOCS_ENABLED: ${API_DOCS_ENABLED:-true}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      SESSION_SECRET: ${SESSION_SECRET}
+      ENCRYPTION_SECRET: ${ENCRYPTION_SECRET}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8081}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      ALLOWED_EMAILS: ${ALLOWED_EMAILS:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    healthcheck:
+      # /health runs a query and answers 503 if the database is down, which fails urlopen.
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/health', timeout=5)"]
+      interval: 10s
+      timeout: 10s
+      retries: 5
+      start_period: 15s
+      start_interval: 1s
+    mem_limit: 320m
+
+  web:
+    container_name: expense-simple-web
+    image: expense-simple-web
+    build:
+      context: ./apps/web
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "${WEB_HOST_PORT:-8081}:80"
+    healthcheck:
+      # Serving the app, not just answering: the built index.html with the React root in it.
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/ | grep -q 'id=\"root\"'"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+    mem_limit: 64m
+
+volumes:
+  postgres_data:

@@ -1,0 +1,35 @@
+{
+  "calendar": {
+    "time_zone": "America/Argentina/Buenos_Aires"
+  },
+  "money": {
+    "currencies": "ARS,USD,EUR,BRL",
+    "default_currency": "ARS"
+  },
+  "ai": {
+    "provider": "anthropic",
+    "reading_model": "claude-haiku-5-5",
+    "merchant_model": "claude-haiku-5-5",
+    "ask_below": 90,
+    "max_file_mb": 20,
+    "reading_max_tokens": 16000,
+    "merchant_max_tokens": 8000,
+    "known_merchants_in_prompt": 200
+  },
+  "overview": {
+    "months": 6,
+    "top_merchants": 5
+  },
+  "recurring": {
+    "min_months": 2,
+    "day_tolerance": 3,
+    "amount_tolerance_pct": 25
+  },
+  "imports": {
+    "keep_days": 30
+  },
+  "session": {
+    "cookie_name": "expenses_session",
+    "max_age_days": 30
+  }
+}
