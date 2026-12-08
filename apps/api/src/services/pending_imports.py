@@ -41,6 +41,10 @@ class PendingImport:
     how: str | None = None
     model: str = ""
     markdown: str = ""
+    # The card the statement says it's for (network, bank, last digits), and what paid for it:
+    # one of the person's payment methods, by id.
+    card: str = ""
+    payment_method_id: str | None = None
     rows: list[ImportRow] = field(default_factory=list)
     skipped: Counter = field(default_factory=Counter)
     added_count: int = 0

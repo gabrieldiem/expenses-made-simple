@@ -24,6 +24,7 @@ _STATUS_AND_CODE: dict[type[Exception], tuple[int, str]] = {
     e.TooManyRules: (status.HTTP_409_CONFLICT, "too_many_rules"),
     e.ImportNotFound: (status.HTTP_404_NOT_FOUND, "import_not_found"),
     e.ImportNotReady: (status.HTTP_409_CONFLICT, "import_not_ready"),
+    e.ImportRowNotFound: (status.HTTP_404_NOT_FOUND, "import_row_not_found"),
     e.FileTooLarge: (status.HTTP_413_CONTENT_TOO_LARGE, "file_too_large"),
     e.FileNotSupported: (status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "file_not_supported"),
     e.UnknownModel: (status.HTTP_422_UNPROCESSABLE_CONTENT, "unknown_model"),

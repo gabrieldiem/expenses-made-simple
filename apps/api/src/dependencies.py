@@ -41,6 +41,7 @@ from services.auth_service import AuthService, NewAccount
 from services.demo_seed import DemoRepositories, DemoSeedService
 from services.export_service import ExportService
 from services.google_identity import GoogleSignIn
+from services.import_edits import EditorParts, ImportEditor
 from services.import_jobs import ImportJobs
 from services.import_reader import ImportReader, ReaderRepositories, ReaderServices
 from services.import_service import ImportService
@@ -406,6 +407,26 @@ def get_import_service(
     )
 
 
+def build_import_editor(session: AsyncSession) -> ImportEditor:
+    """ImportEditor wired to a session."""
+    return ImportEditor(
+        EditorParts(
+            merchants=MerchantRepository(session),
+            descriptors=MerchantDescriptorRepository(session),
+            transactions=TransactionRepository(session),
+            payment_methods=PaymentMethodService(PaymentMethodRepository(session)),
+            categories=CategoryService(CategoryRepository(session)),
+            rules=RuleService(MerchantRuleRepository(session)),
+        ),
+        utc_now,
+    )
+
+
+def get_import_editor(session: AsyncSession = DB_SESSION) -> ImportEditor:
+    """FastAPI dependency provider for ImportEditor."""
+    return build_import_editor(session)
+
+
 def build_import_reader(session: AsyncSession, gateways: dict[str, AiGateway]) -> ImportReader:
     """ImportReader wired to a session."""
     return ImportReader(
@@ -414,6 +435,7 @@ def build_import_reader(session: AsyncSession, gateways: dict[str, AiGateway]) -
             merchants=MerchantRepository(session),
             descriptors=MerchantDescriptorRepository(session),
             transactions=TransactionRepository(session),
+            payment_methods=PaymentMethodRepository(session),
         ),
         ReaderServices(
             ai=build_ai_settings_service(session, gateways),

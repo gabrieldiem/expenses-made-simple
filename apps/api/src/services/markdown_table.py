@@ -25,6 +25,17 @@ def markdown_grid(markdown: str) -> list[list[Any]]:
     return grid
 
 
+def card_line(markdown: str) -> str:
+    """The card the model says the statement is for, from its `Card:` line; empty when it
+    didn't say or wrote `unknown`."""
+    for line in markdown.splitlines():
+        head, _, rest = line.strip().partition(":")
+        if head.strip().lower() == "card" and "|" not in line:
+            value = rest.strip().strip("`").strip()
+            return "" if value.lower() in ("", "unknown") else value[:120]
+    return ""
+
+
 def parse_table(markdown: str, ctx: Context) -> ParsedTable:
     """Every purchase in the model's table."""
     return read_grid(markdown_grid(markdown), ctx)

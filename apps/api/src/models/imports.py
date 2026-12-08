@@ -18,15 +18,16 @@ class InstallmentResponse(BaseModel):
 
 class ImportRowResponse(BaseModel):
     # pylint: disable=too-many-instance-attributes
-    """A purchase read off the statement. `match`: memory, pattern, name, ai, unknown or
-    duplicate."""
+    """A purchase read off the statement. `match`: memory, pattern, name, ai, unknown,
+    duplicate, or edited (the person said which merchant it is). `included`: whether it goes in
+    when the import is added."""
 
     index: int
     occurred_on: date
     descriptor: str
     currency: str
     amount_minor: int
-    match: Literal["memory", "pattern", "name", "ai", "unknown", "duplicate"]
+    match: Literal["memory", "pattern", "name", "ai", "unknown", "duplicate", "edited"]
     merchant_id: str | None
     name: str
     category: str
@@ -34,6 +35,8 @@ class ImportRowResponse(BaseModel):
     reason: str
     kind: Literal["purchase", "installment"]
     installment: InstallmentResponse | None
+    included: bool
+    note: str
 
 
 class ImportUsageResponse(BaseModel):
@@ -59,6 +62,8 @@ class ImportResponse(BaseModel):
     how: Literal["table", "text", "vision"] | None
     model: str
     markdown: str
+    card: str
+    payment_method_id: str | None
     rows: list[ImportRowResponse]
     skipped: dict[str, int]
     added_count: int
@@ -94,6 +99,25 @@ class RecategorizeRequest(BaseModel):
 
     note: Note
     remember: bool = Field(default=False)
+
+
+MerchantName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+
+
+class RowChangesRequest(BaseModel):
+    """Changes to one line: its category, which merchant it is (remembered at once for its
+    descriptor), whether it goes in, and a note to keep with the purchase."""
+
+    category: str | None = None
+    merchant_name: MerchantName | None = None
+    included: bool | None = None
+    note: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)] | None = None
+
+
+class PaymentMethodChoiceRequest(BaseModel):
+    """What paid for this import's purchases; null for nothing."""
+
+    payment_method_id: str | None
 
 
 class AddImportResponse(BaseModel):

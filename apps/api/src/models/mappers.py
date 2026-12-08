@@ -124,6 +124,8 @@ def to_import(item: PendingImport) -> ImportResponse:
         how=item.how,  # type: ignore[arg-type]
         model=item.model,
         markdown=item.markdown,
+        card=item.card,
+        payment_method_id=item.payment_method_id,
         rows=[
             ImportRowResponse(
                 index=r.index,
@@ -139,6 +141,8 @@ def to_import(item: PendingImport) -> ImportResponse:
                 reason=r.reason,
                 kind=r.kind,  # type: ignore[arg-type]
                 installment=_installment(r),
+                included=r.included,
+                note=r.note,
             )
             for r in item.rows
         ],

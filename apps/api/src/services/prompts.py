@@ -92,7 +92,9 @@ def _line(label: str, value: str) -> list[Segment]:
 # pylint: disable=line-too-long
 _READING_RULES = """You copy the transactions on card statements, bank exports and receipts into one table. You copy what is printed. You don't add up, round or correct anything.
 
-Answer with only this markdown table, this exact header, and nothing before or after it:
+Answer with exactly two things, and nothing before, between or after them:
+1. One line saying which card the statement is for: `Card: ` and then the card network, the issuing bank and the last four digits of the card number as printed (for example `Card: Visa Banco Galicia ending 4821`). Write `Card: unknown` when the file doesn't say.
+2. This markdown table, with this exact header:
 | Date | Description | Cur | Amount | Kind |
 
 Which lines to copy:
@@ -114,6 +116,8 @@ Columns:
 - If a cell can't be read, write ??? in it. Never guess a digit.
 
 Example of the shape (not real data):
+Card: Visa Banco Galicia ending 4821
+
 | Date | Description | Cur | Amount | Kind |
 |---|---|---|---|---|
 | 2026-11-03 | MERPAGO*VERDULERIALUIS | ARS | 12.400,00 | purchase |

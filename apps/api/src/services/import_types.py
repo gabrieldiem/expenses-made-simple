@@ -5,7 +5,8 @@ from dataclasses import dataclass
 # How a row's merchant was found: its exact descriptor in memory, the same descriptor apart from
 # reference codes, an AI guess naming a known merchant, a new AI guess, nobody knows, or the
 # purchase is already recorded.
-MATCHES = ("memory", "pattern", "name", "ai", "unknown", "duplicate")
+# The person (or the assistant, with their approval) can also set it themselves: edited.
+MATCHES = ("memory", "pattern", "name", "ai", "unknown", "duplicate", "edited")
 
 
 @dataclass(frozen=True, slots=True)
@@ -29,3 +30,6 @@ class ImportRow:
     kind: str = "purchase"
     installment_number: int | None = None
     installment_count: int | None = None
+    # Whether it goes in when the import is added, and a note to keep with the purchase.
+    included: bool = True
+    note: str = ""

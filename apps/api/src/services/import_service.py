@@ -78,6 +78,13 @@ class ImportService:
             raise ImportNotFound(str(import_id))
         return item
 
+    def editable(self, user: User, import_id: uuid.UUID) -> PendingImport:
+        """One of theirs that's ready: its lines can still change."""
+        item = self.get(user, import_id)
+        if item.status != "ready":
+            raise ImportNotReady(item.status)
+        return item
+
     def start_guessing_again(self, user: User, import_id: uuid.UUID) -> PendingImport:
         """Move a ready import to `matching` for its merchants to be guessed again. Only a ready
         one: added, discarded, failed or already busy imports can't."""
@@ -101,14 +108,15 @@ class ImportService:
         item = self.get(user, import_id)
         if item.status != "ready":
             raise ImportNotReady(item.status)
-        method_id = await self._payment_methods.check(user, choices.payment_method_id)
+        chosen = choices.payment_method_id or _id_or_none(item.payment_method_id)
+        method_id = await self._payment_methods.check(user, chosen)
         ids = await self._categories.ids(user)
         picked = {index: _checked(c, ids) for index, c in choices.categories.items()}
         existing = {d.descriptor_key: d for d in await self._descriptors.list_for(user.id)}
         learned = _Learned(by_key=existing, by_name={})
         added = 0
         for row in item.rows:
-            if row.index in choices.skip or row.match == "duplicate":
+            if row.index in choices.skip or not row.included or row.match == "duplicate":
                 continue
             category = picked.get(row.index, row.category)
             row = replace(row, category=category)
@@ -124,7 +132,7 @@ class ImportService:
                     currency=row.currency,
                     payment_method_id=method_id,
                     category=_own_category(category, merchant),
-                    note="",
+                    note=row.note,
                     source="import",
                 )
             )
@@ -189,6 +197,10 @@ class ImportService:
         if not unknown:
             learned.by_name[name] = merchant
         return merchant
+
+
+def _id_or_none(value: str | None) -> uuid.UUID | None:
+    return uuid.UUID(value) if value else None
 
 
 def _checked(category: str, ids: tuple[str, ...]) -> str:

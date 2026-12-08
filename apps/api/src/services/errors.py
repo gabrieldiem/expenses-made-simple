@@ -77,6 +77,10 @@ class ImportNotFound(DomainError):
     """No such import of yours."""
 
 
+class ImportRowNotFound(DomainError):
+    """The import has no line with that index."""
+
+
 class ImportNotReady(DomainError):
     """The import is still being read, was already added, or was discarded."""
 

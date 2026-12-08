@@ -12,6 +12,7 @@ from datetime import date, datetime
 
 from db.repositories.merchant_descriptor_repository import MerchantDescriptorRepository
 from db.repositories.merchant_repository import MerchantRepository
+from db.repositories.payment_method_repository import PaymentMethodRepository
 from db.repositories.transaction_repository import TransactionRepository
 from db.repositories.user_repository import UserRepository
 from db.tables.merchant import Merchant
@@ -29,7 +30,8 @@ from services.errors import (
 )
 from services.import_types import ImportRow
 from services.installments import installment_of
-from services.markdown_table import parse_table
+from services.card_match import method_for_card
+from services.markdown_table import card_line, parse_table
 from services.merchant_matcher import Match, MerchantMatcher
 from services.pending_imports import PendingImport
 from services.prompt_service import PromptService
@@ -69,6 +71,7 @@ class ReaderRepositories:
     merchants: MerchantRepository
     descriptors: MerchantDescriptorRepository
     transactions: TransactionRepository
+    payment_methods: PaymentMethodRepository
 
 
 @dataclass(frozen=True, slots=True)
@@ -163,12 +166,15 @@ class ImportReader:
             reply = await setup.gateway.read_statement(setup.reading, source, system)
             await self._count(item, user, setup, "reading", reply.usage)
             item.markdown = reply.value
+            item.card = card_line(reply.value)
             table = parse_table(reply.value, ctx)
         if not table.rows:
             raise StatementUnreadable(f"{len(table.skipped)} rows, none usable")
         item.skipped = Counter(row.reason for row in table.skipped)
         item.status = "matching"
         item.rows = await self._match(item, user, list(table.rows), setup, _Guessing())
+        methods = await self._repos.payment_methods.list_for(user.id)
+        item.payment_method_id = method_for_card(item.card, [(str(m.id), m.name) for m in methods])
         item.status = "ready"
 
     async def _setup_for_guesses(

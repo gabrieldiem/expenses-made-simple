@@ -108,6 +108,16 @@ class TransactionRepository:
             .values(merchant_id=target)
         )
 
+    async def follow_descriptor(
+        self, user_id: uuid.UUID, descriptor_id: uuid.UUID, merchant_id: uuid.UUID
+    ) -> None:
+        """Give every purchase read from one descriptor to the merchant it now names."""
+        await self._session.execute(
+            update(Transaction)
+            .where(Transaction.user_id == user_id, Transaction.descriptor_id == descriptor_id)
+            .values(merchant_id=merchant_id)
+        )
+
     async def count_by_merchant(self, user_id: uuid.UUID) -> dict[uuid.UUID, int]:
         """How many purchases each merchant has."""
         result = await self._session.execute(

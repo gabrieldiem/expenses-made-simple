@@ -361,3 +361,68 @@ async def test_when_the_ai_cant_guess_again_the_rows_stay_and_the_import_says_wh
     after = (await client.get(f"/api/imports/{item['id']}")).json()
     assert (after["status"], after["notice"]) == ("ready", "ai_key_rejected")
     assert after["rows"] == item["rows"]
+
+
+async def test_the_statements_card_picks_the_payment_method_with_its_last_four_digits(
+    client, me, ai, mid_december
+):
+    visa = (await client.post("/api/payment-methods", json={"name": "Visa Galicia 4821"})).json()
+    await client.post("/api/payment-methods", json={"name": "Amex 1004"})
+    item = await _read(client, ai, markdown="Card: Visa Banco Galicia ending 4821\n\n" + TABLE)
+    assert (item["card"], item["payment_method_id"]) == (
+        "Visa Banco Galicia ending 4821",
+        visa["id"],
+    )
+    await client.post(f"/api/imports/{item['id']}/add", json={})
+    listed = (await client.get("/api/transactions?month=2026-12")).json()["items"]
+    assert {i["payment_method_id"] for i in listed} == {visa["id"]}
+
+    unknown = await _read(client, ai, markdown="Card: unknown\n" + TABLE.replace("2026", "2025"))
+    assert (unknown["card"], unknown["payment_method_id"]) == ("", None)
+
+
+async def test_naming_a_lines_merchant_teaches_memory_and_past_purchases_follow(
+    client, me, ai, db_session, mid_december
+):
+    first = await _read(client, ai)
+    await client.post(f"/api/imports/{first['id']}/add", json={})
+    again = "| Date | Description | Cur | Amount | Kind |\n|---|---|---|---|---|\n"
+    again += "| 10/12/2026 | ZZZ*MISC 0041 | ARS | 1.300,00 | purchase |\n"
+    item = await _read(client, ai, markdown=again)
+    assert item["rows"][0]["match"] == "memory"
+
+    changed = await client.patch(
+        f"/api/imports/{item['id']}/rows/0",
+        json={"merchant_name": "Carrefour Express", "category": "groceries"},
+    )
+    row = changed.json()["rows"][0]
+    assert (row["name"], row["match"], row["category"]) == (
+        "Carrefour Express",
+        "edited",
+        "groceries",
+    )
+    merchant = (
+        await db_session.execute(select(Merchant).where(Merchant.name == "Carrefour Express"))
+    ).scalar_one()
+    assert (merchant.status, merchant.category) == ("confirmed", "groceries")
+    old = await db_session.execute(select(Merchant).where(Merchant.name == "Unknown"))
+    assert old.scalar_one_or_none() is None  # nothing was left on it
+
+    await client.post(f"/api/imports/{item['id']}/add", json={})
+    listed = (await client.get("/api/transactions?month=2026-12")).json()["items"]
+    express = [i for i in listed if i["descriptor"] == "ZZZ*MISC 0041"]
+    assert [(i["merchant"]["name"], i["category"]) for i in express] == [
+        ("Carrefour Express", "groceries")
+    ] * 2
+
+
+async def test_lines_left_out_stay_out_and_notes_go_with_the_purchase(client, me, ai, mid_december):
+    item = await _read(client, ai)
+    path = f"/api/imports/{item['id']}/rows"
+    await client.patch(f"{path}/3", json={"included": False})
+    await client.patch(f"{path}/0", json={"note": "Mom's medicine"})
+    assert (await client.patch(f"{path}/99", json={"note": "x"})).status_code == 404
+    assert (await client.post(f"/api/imports/{item['id']}/add", json={})).json() == {"added": 4}
+    listed = (await client.get("/api/transactions?month=2026-12")).json()["items"]
+    assert {i["descriptor"]: i["note"] for i in listed}["FARMACITY 215"] == "Mom's medicine"
+    assert "ZZZ*MISC 0041" not in {i["descriptor"] for i in listed}
