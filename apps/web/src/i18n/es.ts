@@ -602,4 +602,59 @@ export const es: Messages = {
   terms_changes_h: 'Cambios y contacto',
   terms_changes:
     'Si estos términos cambian, vamos a actualizar esta página y la fecha de arriba. ¿Preguntas? Escribí a {email}.',
+  landing_log_in: 'Entrar',
+  landing_title: 'Mirá a dónde va tu plata.',
+  landing_intro:
+    'Soltá un resumen de tarjeta y la IA copia cada consumo, reconoce cada comercio y categoría, y recuerda lo que confirmás. Después los gráficos te muestran tu mes, en cualquier moneda.',
+  landing_demo_title: 'Probalo',
+  landing_demo_sub: 'Leé un resumen de ejemplo y mirá cómo se convierte en gastos.',
+  landing_demo_read: 'Leer el resumen de ejemplo',
+  landing_demo_again: 'Leerlo de nuevo',
+  landing_demo_statement: 'Resumen de ejemplo',
+  landing_demo_ai: 'La IA adivinó',
+  landing_demo_done: '{n} compras copiadas, todos los comercios reconocidos.',
+  landing_sample:
+    'Un resumen de ejemplo. Las compras son inventadas, y el consumo en dólares cuenta en pesos a una cotización de ejemplo.',
+  landing_how_title: 'Del resumen a tus gastos',
+  landing_how_sub: 'Sin tipear. La IA copia, la app verifica los números, vos decidís.',
+  landing_step1_h: 'Soltá un resumen',
+  landing_step1:
+    'Un PDF, una foto, un CSV o una planilla, tal como te lo da el banco. Un PDF con contraseña también sirve.',
+  landing_step2_h: 'La IA copia cada consumo',
+  landing_step2:
+    'Solo las compras, con fechas y montos tal como figuran. Los pagos y los impuestos quedan afuera, y las cuotas vienen explicadas: 3 de 6, y cuánto costó la compra entera.',
+  landing_step3_h: 'Revisás y agregás',
+  landing_step3:
+    'Cada línea muestra el comercio y la categoría que eligió la IA, y por qué. Cambiá lo que quieras, o decile a la IA en qué se equivocó y dejá que lo intente de nuevo.',
+  landing_memory_title: 'Aprende tu tarjeta',
+  landing_memory_sub:
+    'Las descripciones de la tarjeta son crípticas. La IA adivina qué es cada una, vos la confirmás una vez, y todas las compras pasadas y futuras la siguen.',
+  landing_charts_title: 'Todas las formas de mirar un mes',
+  landing_charts_sub:
+    'Cada compra conserva la moneda en que se cobró. Los totales se convierten con la cotización de ese mes, a la moneda que elijas.',
+  landing_chart_where: 'Cuánto se llevó cada categoría del mes.',
+  landing_chart_months: 'Este mes contra los anteriores, categoría por categoría.',
+  landing_chart_days: 'Un calendario del mes, más oscuro los días que gastaste más.',
+  landing_chart_recurring: 'Suscripciones y servicios, detectados solos, con cuánto suman.',
+  landing_chart_top: 'Los lugares que más se llevaron.',
+  landing_chart_cards: 'Qué fue a cada tarjeta o cuenta.',
+  landing_private_title: 'Privada por diseño',
+  landing_private_sub: 'Tus resúmenes dicen mucho de vos. La app guarda lo menos posible.',
+  landing_private1:
+    'Los resúmenes se leen en memoria y nunca se guardan. Solo quedan las compras que agregás.',
+  landing_private2:
+    'La IA corre configurada para no guardar nada, y la app lo verifica antes de cada pedido.',
+  landing_private3: 'Cada prompt que recibe la IA está en Ajustes, palabra por palabra.',
+  landing_private4: 'Descargá todo, o borrá tu cuenta, cuando quieras.',
+  landing_private_more: 'Leer la política de privacidad',
+  landing_cta_title: 'Tu plata, a la vista.',
+  landing_cta_sub: 'Entrá con Google y soltá tu primer resumen.',
+  landing_footer_app: 'La app',
+  landing_footer_about: 'Acerca de',
+  landing_nav_how: 'Cómo funciona',
+  landing_nav_memory: 'Memoria de comercios',
+  landing_nav_charts: 'Gráficos',
+  landing_nav_private: 'Privacidad',
+  landing_source: 'Código fuente en GitHub',
+  landing_legal_note: 'Al entrar aceptás los términos del servicio y la política de privacidad.',
 };

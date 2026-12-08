@@ -588,6 +588,62 @@ export const en = {
   terms_changes_h: 'Changes and contact',
   terms_changes:
     'If these terms change, we’ll update this page and the date above. Questions? Write to {email}.',
+  landing_log_in: 'Log in',
+  landing_title: 'See where your money goes.',
+  landing_intro:
+    'Drop in a card statement and AI copies every charge, works out each merchant and category, and remembers what you confirm. Then the charts show you your month, in any currency.',
+  landing_demo_title: 'Try it',
+  landing_demo_sub: 'Read a sample card statement and watch it turn into spending.',
+  landing_demo_read: 'Read the sample statement',
+  landing_demo_again: 'Read it again',
+  landing_demo_statement: 'Sample statement',
+  landing_demo_ai: 'AI guess',
+  landing_demo_done: '{n} purchases copied, every merchant recognized.',
+  landing_sample:
+    'A sample statement. The purchases are made up, and the dollar charge counts in pesos at a sample rate.',
+  landing_how_title: 'From statement to spending',
+  landing_how_sub: 'No typing. The AI copies, the app checks the numbers, you decide.',
+  landing_step1_h: 'Drop in a statement',
+  landing_step1:
+    'A PDF, a photo, a CSV or a spreadsheet, as your bank gives it to you. A PDF with a password works too.',
+  landing_step2_h: 'AI copies every charge',
+  landing_step2:
+    'Only the purchases, with dates and amounts as printed. Payments and taxes stay out, and installments come spelled out: 3 of 6, and what the whole purchase cost.',
+  landing_step3_h: 'You check it, then add it',
+  landing_step3:
+    'Each line shows the merchant and category the AI picked, and why. Change any of them, or tell the AI what it got wrong and let it try again.',
+  landing_memory_title: 'It learns your card',
+  landing_memory_sub:
+    'Card descriptors are cryptic. The AI guesses what each one is, you confirm it once, and every past and future purchase follows.',
+  landing_charts_title: 'Every way to slice a month',
+  landing_charts_sub:
+    'Each purchase keeps the currency it was charged in. Totals convert with that month’s rate, into the currency you pick.',
+  landing_chart_where: 'Each category’s share of the month.',
+  landing_chart_months: 'This month against the ones before, category by category.',
+  landing_chart_days: 'A calendar of the month, darker on the days you spent more.',
+  landing_chart_recurring: 'Subscriptions and bills, found for you, with what they add up to.',
+  landing_chart_top: 'The places that took the most.',
+  landing_chart_cards: 'What went on each card or account.',
+  landing_private_title: 'Private by design',
+  landing_private_sub:
+    'Your statements say a lot about you. The app keeps as little of that as it can.',
+  landing_private1:
+    'Statements are read in memory and never stored. Only the purchases you add are kept.',
+  landing_private2:
+    'The AI runs set to keep nothing, and the app checks that before every request.',
+  landing_private3: 'Every prompt the AI gets is in Settings, word for word.',
+  landing_private4: 'Download everything, or delete your account, any time.',
+  landing_private_more: 'Read the privacy policy',
+  landing_cta_title: 'Your money, in plain sight.',
+  landing_cta_sub: 'Sign in with Google and drop in your first statement.',
+  landing_footer_app: 'The app',
+  landing_footer_about: 'About',
+  landing_nav_how: 'How it works',
+  landing_nav_memory: 'Merchant memory',
+  landing_nav_charts: 'Charts',
+  landing_nav_private: 'Privacy',
+  landing_source: 'Source code on GitHub',
+  landing_legal_note: 'By signing in you accept the terms of service and privacy policy.',
 } as const;
 
 export type MessageKey = keyof typeof en;

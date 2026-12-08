@@ -40,6 +40,18 @@ async function shoot(page: Page, name: string, testInfo: TestInfo) {
   });
 }
 
+test('signed out: the home page pitches the app and reads the sample statement', async ({
+  page,
+}, testInfo) => {
+  const errors = collectErrors(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Read the sample statement' }).click();
+  await expect(page.getByText(/6 purchases copied/)).toBeVisible();
+  await expectNoSidewaysScroll(page);
+  await shoot(page, 'landing', testInfo);
+  expect(errors).toEqual([]);
+});
+
 test('signed out: every page sends you to the login', async ({ page }, testInfo) => {
   const errors = collectErrors(page);
   await page.goto('/transactions');

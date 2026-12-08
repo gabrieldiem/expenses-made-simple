@@ -1,9 +1,10 @@
-import { Navigate, Route, Routes } from 'react-router';
+import { Route, Routes } from 'react-router';
 
 import { AppShell } from './components/AppShell';
 import { Gate } from './features/auth/Gate';
 import { LoginPage } from './features/auth/LoginPage';
 import { ImportPage } from './features/import/ImportPage';
+import { LandingPage } from './features/landing/LandingPage';
 import { PrivacyPage, TermsPage } from './features/legal/LegalPages';
 import { MerchantsPage } from './features/merchants/MerchantsPage';
 import { NotFoundPage } from './features/NotFoundPage';
@@ -14,7 +15,7 @@ import { TransactionsPage } from './features/transactions/TransactionsPage';
 export function App() {
   return (
     <Routes>
-      <Route index element={<Navigate to="/overview" replace />} />
+      <Route index element={<LandingPage />} />
       <Route path="privacy" element={<PrivacyPage />} />
       <Route path="terms" element={<TermsPage />} />
       <Route element={<Gate allow="guest" />}>
