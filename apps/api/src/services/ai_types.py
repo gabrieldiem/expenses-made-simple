@@ -1,7 +1,7 @@
 """What the app asks of an AI provider, independent of which provider answers."""
 
 from dataclasses import dataclass
-from typing import Generic, Protocol, TypeVar
+from typing import Any, Generic, Protocol, TypeVar
 
 T = TypeVar("T")
 
@@ -52,6 +52,15 @@ class MerchantGuess:
     reason: str
 
 
+@dataclass(frozen=True, slots=True)
+class ChatTurn:
+    """One message of a conversation with the import assistant: from the `person`, or from
+    the `assistant` (its earlier answer, as the JSON it wrote)."""
+
+    role: str
+    text: str
+
+
 class AiGateway(Protocol):
     """One AI provider. Every method raises a domain error (AiKeyRejected, AiBusy, AiUnavailable,
     AiRefused, AiRequestRejected) when the provider can't help. Implementations must only use
@@ -67,3 +76,9 @@ class AiGateway(Protocol):
         self, call: AiCall, system: str, descriptors: list[str], categories: list[str]
     ) -> Reply[list[MerchantGuess]]:
         """One guess per descriptor (the model may skip some)."""
+
+    async def assist(
+        self, call: AiCall, system: str, turns: list[ChatTurn], schema: dict[str, Any]
+    ) -> Reply[dict[str, Any]]:
+        """The assistant's next answer to the conversation so far, as JSON matching `schema`.
+        The last turn is the person's."""

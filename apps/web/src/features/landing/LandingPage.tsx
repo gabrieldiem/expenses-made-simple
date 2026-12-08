@@ -2,13 +2,12 @@ import { ArrowRight, Download, Eye, LogIn, ShieldCheck, Trash2 } from 'lucide-re
 import { Link, Navigate } from 'react-router';
 
 import { googleSignInUrl, useAuthOptions, useCatalog, useMe } from '../../api/hooks';
-import { categoryColor, registerCategories } from '../../components/categoryColor';
+import { categoryColor, categoryLabel, registerCategories } from '../../components/categoryColor';
 import { cx } from '../../components/cx';
 import { Segmented } from '../../components/Segmented';
 import ui from '../../components/ui.module.css';
 import { useI18n } from '../../i18n/context';
 import type { MessageKey } from '../../i18n/en';
-import { categoryKey } from '../../i18n/format';
 import type { Language } from '../../i18n/translate';
 import styles from './LandingPage.module.css';
 import { StatementDemo } from './StatementDemo';
@@ -107,7 +106,7 @@ function MerchantMemory() {
             <b>{line.merchant}</b>
             <span className={styles.chip}>
               <i className="swatch" style={{ background: categoryColor(line.category) }} />
-              {t(categoryKey(line.category))}
+              {categoryLabel(line.category, t)}
             </span>
           </li>
         ))}

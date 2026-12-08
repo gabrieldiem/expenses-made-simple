@@ -1,13 +1,12 @@
 import {
   ArrowRight,
-  FileSearch,
   Loader2,
   Lock,
-  MessageSquareText,
+  Pencil,
   Plus,
-  RefreshCw,
   Send,
   ShieldCheck,
+  StickyNote,
   Upload,
 } from 'lucide-react';
 import { useRef, useState } from 'react';
@@ -25,11 +24,13 @@ import {
   useImports,
   useMemory,
   usePaymentMethods,
-  useRecategorize,
+  useChangeImportRow,
+  useChooseImportMethod,
+  type RowChanges,
 } from '../../api/hooks';
 import type { ImportHow, ImportRow, StatementImport } from '../../api/types';
 import { Button } from '../../components/Button';
-import { categoryColor, categoryOrder } from '../../components/categoryColor';
+import { categoryColor, categoryLabel, categoryOrder } from '../../components/categoryColor';
 import { cx } from '../../components/cx';
 import { LoadingBlock } from '../../components/QueryState';
 import { Segmented } from '../../components/Segmented';
@@ -38,7 +39,8 @@ import { useToast } from '../../components/toast';
 import ui from '../../components/ui.module.css';
 import { useI18n } from '../../i18n/context';
 import type { MessageKey } from '../../i18n/en';
-import { categoryKey, formatDay, formatMoney } from '../../i18n/format';
+import { formatDay, formatMoney } from '../../i18n/format';
+import { Assistant } from './Assistant';
 import { dropFile, heldFile } from './heldFiles';
 import styles from './Import.module.css';
 
@@ -500,6 +502,7 @@ const MATCH_KEYS: Record<ImportRow['match'], MessageKey> = {
   ai: 'match_ai',
   unknown: 'match_unknown',
   duplicate: 'match_duplicate',
+  edited: 'match_edited',
 };
 
 function Rows({ item }: { item: StatementImport }) {
@@ -508,25 +511,19 @@ function Rows({ item }: { item: StatementImport }) {
   const methods = usePaymentMethods().data ?? [];
   const add = useAddImport();
   const discard = useDiscardImport();
+  const change = useChangeImportRow();
+  const choose = useChooseImportMethod();
   const toast = useToast();
-  const [skip, setSkip] = useState<Set<number>>(() => new Set());
-  const [picked, setPicked] = useState<Record<number, string>>({});
-  const [method, setMethod] = useState('');
-  const fresh = item.rows.filter((r) => r.match !== 'duplicate' && !skip.has(r.index));
+  const fresh = item.rows.filter((r) => r.match !== 'duplicate' && r.included);
   const byCurrency: Record<string, number> = {};
   for (const row of fresh)
     byCurrency[row.currency] = (byCurrency[row.currency] ?? 0) + row.amount_minor;
   const amounts = Object.entries(byCurrency)
     .map(([c, v]) => formatMoney(v, c, numbers))
     .join(' + ');
-
-  const toggle = (index: number) =>
-    setSkip((current) => {
-      const next = new Set(current);
-      if (next.has(index)) next.delete(index);
-      else next.add(index);
-      return next;
-    });
+  const failed = (error: Error) => toast(t(errorMessageKey(error)));
+  const changeRow = (index: number, changes: RowChanges) =>
+    change.mutate({ id: item.id, index, changes }, { onError: failed });
 
   return (
     <>
@@ -547,10 +544,7 @@ function Rows({ item }: { item: StatementImport }) {
             key={row.index}
             row={row}
             index={i}
-            included={row.match !== 'duplicate' && !skip.has(row.index)}
-            category={picked[row.index] ?? row.category}
-            onToggle={() => toggle(row.index)}
-            onCategory={(category) => setPicked((p) => ({ ...p, [row.index]: category }))}
+            onChange={(changes) => changeRow(row.index, changes)}
           />
         ))}
         <div className={styles.foot}>
@@ -565,8 +559,13 @@ function Rows({ item }: { item: StatementImport }) {
             id="import-method"
             className={ui.input}
             style={{ width: 'auto' }}
-            value={method}
-            onChange={(event) => setMethod(event.target.value)}
+            value={item.payment_method_id ?? ''}
+            onChange={(event) =>
+              choose.mutate(
+                { id: item.id, methodId: event.target.value || null },
+                { onError: failed },
+              )
+            }
           >
             <option value="">{t('pm_none')}</option>
             {methods.map((m) => (
@@ -589,15 +588,10 @@ function Rows({ item }: { item: StatementImport }) {
           </Button>
           <Button
             variant="primary"
-            disabled={fresh.length === 0 || add.isPending}
+            disabled={fresh.length === 0 || add.isPending || item.assistant.busy}
             onClick={() =>
               add.mutate(
-                {
-                  id: item.id,
-                  skip: [...skip],
-                  paymentMethodId: method || null,
-                  categories: picked,
-                },
+                { id: item.id, skip: [], paymentMethodId: item.payment_method_id, categories: {} },
                 {
                   onSuccess: (result) => {
                     dropFile(item.id);
@@ -610,9 +604,10 @@ function Rows({ item }: { item: StatementImport }) {
             {t('imp_add')}
           </Button>
         </div>
+        {item.card && <p className={styles.card}>{t('imp_card', { card: item.card })}</p>}
         <AiCost item={item} />
       </section>
-      <AskTheAi item={item} onRecategorized={() => setPicked({})} />
+      <Assistant item={item} />
     </>
   );
 }
@@ -635,20 +630,68 @@ function AiCost({ item }: { item: StatementImport }) {
   );
 }
 
+/** The merchant a line goes to, which the person can rename on the spot: memory learns it for
+ * the line's descriptor right away. */
+function MerchantName({ row, onRename }: { row: ImportRow; onRename: (name: string) => void }) {
+  const { t } = useI18n();
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(row.name);
+  const duplicate = row.match === 'duplicate';
+  if (editing) {
+    const save = () => {
+      setEditing(false);
+      if (name.trim() && name.trim() !== row.name) onRename(name.trim());
+    };
+    return (
+      <input
+        className={cx(ui.input, styles.nameInput)}
+        value={name}
+        maxLength={80}
+        autoFocus
+        aria-label={t('imp_rename', { name: row.descriptor })}
+        onChange={(event) => setName(event.target.value)}
+        onBlur={save}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') save();
+          if (event.key === 'Escape') {
+            setName(row.name);
+            setEditing(false);
+          }
+        }}
+      />
+    );
+  }
+  return (
+    <button
+      type="button"
+      className={styles.to}
+      disabled={duplicate}
+      data-tip={row.reason ? `${row.name}\n${row.reason}` : undefined}
+      aria-label={t('imp_rename', { name: row.descriptor })}
+      onClick={() => {
+        setName(row.name);
+        setEditing(true);
+      }}
+    >
+      <ArrowRight aria-hidden="true" size={14} className="muted" />
+      <b>{row.name}</b>
+      {!duplicate && <Pencil aria-hidden="true" size={12} className={styles.pencil} />}
+    </button>
+  );
+}
+
 type ReviewRowProps = {
   row: ImportRow;
   index: number;
-  included: boolean;
-  category: string;
-  onToggle: () => void;
-  onCategory: (category: string) => void;
+  onChange: (changes: RowChanges) => void;
 };
 
 /** One purchase: what the statement says on top; who it is, where it goes and how it was
- * found below, with its category changeable before adding. */
-function ReviewRow({ row, index, included, category, onToggle, onCategory }: ReviewRowProps) {
+ * found below. Each change is saved on the server as it's made. */
+function ReviewRow({ row, index, onChange }: ReviewRowProps) {
   const { t, lang, numbers } = useI18n();
   const duplicate = row.match === 'duplicate';
+  const included = row.included && !duplicate;
   const options = categoryOrder();
   return (
     <div
@@ -660,7 +703,7 @@ function ReviewRow({ row, index, included, category, onToggle, onCategory }: Rev
         type="checkbox"
         checked={included}
         disabled={duplicate}
-        onChange={onToggle}
+        onChange={() => onChange({ included: !row.included })}
         aria-label={t('imp_include', { name: row.name })}
       />
       <span className={cx(styles.rowDate, 'muted num')}>{formatDay(row.occurred_on, lang)}</span>
@@ -669,31 +712,25 @@ function ReviewRow({ row, index, included, category, onToggle, onCategory }: Rev
         {formatMoney(row.amount_minor, row.currency, numbers)}
       </span>
       <div className={styles.rowDetail}>
-        <span
-          className={styles.to}
-          data-tip={row.reason ? `${row.name}\n${row.reason}` : undefined}
-        >
-          <ArrowRight aria-hidden="true" size={14} className="muted" />
-          <b>{row.name}</b>
-        </span>
+        <MerchantName row={row} onRename={(name) => onChange({ merchant_name: name })} />
         <label className={styles.categoryPick}>
           <i
             className="swatch"
-            style={{ background: categoryColor(category) }}
+            style={{ background: categoryColor(row.category) }}
             aria-hidden="true"
           />
           <select
-            value={category}
+            value={row.category}
             disabled={duplicate}
             aria-label={t('imp_category_for', { name: row.descriptor })}
-            onChange={(event) => onCategory(event.target.value)}
+            onChange={(event) => onChange({ category: event.target.value })}
           >
-            {!options.includes(category) && (
-              <option value={category}>{t(categoryKey(category))}</option>
+            {!options.includes(row.category) && (
+              <option value={row.category}>{categoryLabel(row.category, t)}</option>
             )}
             {options.map((id) => (
               <option key={id} value={id}>
-                {t(categoryKey(id))}
+                {categoryLabel(id, t)}
               </option>
             ))}
           </select>
@@ -701,8 +738,7 @@ function ReviewRow({ row, index, included, category, onToggle, onCategory }: Rev
         <span
           className={cx(
             ui.badge,
-            (row.match === 'memory' || row.match === 'pattern' || row.match === 'name') &&
-              ui.badgeYou,
+            ['memory', 'pattern', 'name', 'edited'].includes(row.match) && ui.badgeYou,
             row.match === 'unknown' && ui.badgeReview,
           )}
         >
@@ -718,89 +754,14 @@ function ReviewRow({ row, index, included, category, onToggle, onCategory }: Rev
             })}
           </span>
         )}
+        {row.note && (
+          <span className={styles.rowNote}>
+            <StickyNote aria-hidden="true" size={12} />
+            {row.note}
+          </span>
+        )}
       </div>
     </div>
-  );
-}
-
-/** Tell the AI what's off and let it try again: categories from the rows already read, or a
- * fresh reading of the same file (the browser still holds it). The note is used once, unless
- * the person keeps it as a rule. */
-function AskTheAi({
-  item,
-  onRecategorized,
-}: {
-  item: StatementImport;
-  onRecategorized: () => void;
-}) {
-  const { t } = useI18n();
-  const toast = useToast();
-  const { startImport } = useShell();
-  const recategorize = useRecategorize();
-  const discard = useDiscardImport();
-  const [note, setNote] = useState('');
-  const [remember, setRemember] = useState(false);
-  const file = heldFile(item.id);
-  const ready = note.trim().length >= 3;
-  return (
-    <section className={cx(ui.card, styles.ask)} aria-labelledby="ask-title">
-      <h2 id="ask-title" className={ui.title}>
-        <MessageSquareText aria-hidden="true" size={16} className={styles.askIcon} />
-        {t('imp_iterate_title')}
-      </h2>
-      <p className={ui.sub}>{t('imp_iterate_sub')}</p>
-      <textarea
-        className={ui.input}
-        rows={3}
-        maxLength={500}
-        value={note}
-        placeholder={t('imp_iterate_placeholder')}
-        aria-label={t('imp_iterate_title')}
-        onChange={(event) => setNote(event.target.value)}
-      />
-      <label className={styles.remember}>
-        <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
-        {t('imp_iterate_remember')}
-      </label>
-      <div className={styles.askActions}>
-        <Button
-          variant="primary"
-          icon={RefreshCw}
-          disabled={!ready || recategorize.isPending}
-          onClick={() =>
-            recategorize.mutate(
-              { id: item.id, note: note.trim(), remember },
-              {
-                onSuccess: () => {
-                  onRecategorized();
-                  toast(t('imp_recategorized'));
-                },
-              },
-            )
-          }
-        >
-          {recategorize.isPending ? t('imp_recategorizing') : t('imp_recategorize')}
-        </Button>
-        <Button
-          icon={FileSearch}
-          disabled={!ready || !file || recategorize.isPending}
-          onClick={() => {
-            if (!file) return;
-            dropFile(item.id);
-            discard.mutate(item.id);
-            startImport(file, { note: note.trim() });
-          }}
-        >
-          {t('imp_reread')}
-        </Button>
-        {!file && <span className={styles.askHint}>{t('imp_reread_unavailable')}</span>}
-      </div>
-      {recategorize.isError && (
-        <p className={styles.bad} role="alert">
-          {t(errorMessageKey(recategorize.error))}
-        </p>
-      )}
-    </section>
   );
 }
 

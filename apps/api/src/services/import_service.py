@@ -13,9 +13,17 @@ from db.tables.merchant import Merchant
 from db.tables.merchant_descriptor import MerchantDescriptor
 from db.tables.transaction import Transaction
 from db.tables.user import User
-from services.catalog import UNSORTED, check_category
+from services.catalog import UNSORTED
+from services.category_service import CategoryService
 from services.descriptor import descriptor_key
-from services.errors import FileTooLarge, ImportNotFound, ImportNotReady
+from services.assistant_types import Turn
+from services.errors import (
+    AssistantBusy,
+    FileTooLarge,
+    ImportNotFound,
+    ImportNotReady,
+    UnknownCategory,
+)
 from services.import_reader import UNKNOWN_BELOW
 from services.import_types import ImportRow
 from services.merchant_matcher import name_key
@@ -52,12 +60,12 @@ class ImportService:
         repositories: tuple[
             MerchantRepository, MerchantDescriptorRepository, TransactionRepository
         ],
-        payment_methods: PaymentMethodService,
+        services: tuple[PaymentMethodService, CategoryService],
         limits: tuple[int, Callable[[], datetime]],
     ) -> None:
         self._store = store
         self._merchants, self._descriptors, self._transactions = repositories
-        self._payment_methods = payment_methods
+        self._payment_methods, self._categories = services
         self._max_bytes, self._now = limits
 
     def start(self, user: User, upload: StatementFile) -> PendingImport:
@@ -77,13 +85,22 @@ class ImportService:
             raise ImportNotFound(str(import_id))
         return item
 
-    def start_guessing_again(self, user: User, import_id: uuid.UUID) -> PendingImport:
-        """Move a ready import to `matching` for its merchants to be guessed again. Only a ready
-        one: added, discarded, failed or already busy imports can't."""
+    def editable(self, user: User, import_id: uuid.UUID) -> PendingImport:
+        """One of theirs that's ready: its lines can still change."""
         item = self.get(user, import_id)
         if item.status != "ready":
             raise ImportNotReady(item.status)
-        item.status, item.notice = "matching", None
+        return item
+
+    def ask_assistant(self, user: User, import_id: uuid.UUID, message: str) -> PendingImport:
+        """Add the person's message (none: a fresh look) and mark the assistant as answering.
+        The caller schedules the answer. AssistantBusy while it's still on the last one."""
+        item = self.editable(user, import_id)
+        if item.assistant.busy:
+            raise AssistantBusy(str(import_id))
+        if message.strip():
+            item.assistant.turns.append(Turn("person", message.strip()))
+        item.assistant.busy, item.assistant.notice = True, None
         return item
 
     def recent(self, user: User) -> list[PendingImport]:
@@ -100,13 +117,15 @@ class ImportService:
         item = self.get(user, import_id)
         if item.status != "ready":
             raise ImportNotReady(item.status)
-        method_id = await self._payment_methods.check(user, choices.payment_method_id)
-        picked = {index: check_category(c) for index, c in choices.categories.items()}
+        chosen = choices.payment_method_id or _id_or_none(item.payment_method_id)
+        method_id = await self._payment_methods.check(user, chosen)
+        ids = await self._categories.ids(user)
+        picked = {index: _checked(c, ids) for index, c in choices.categories.items()}
         existing = {d.descriptor_key: d for d in await self._descriptors.list_for(user.id)}
         learned = _Learned(by_key=existing, by_name={})
         added = 0
         for row in item.rows:
-            if row.index in choices.skip or row.match == "duplicate":
+            if row.index in choices.skip or not row.included or row.match == "duplicate":
                 continue
             category = picked.get(row.index, row.category)
             row = replace(row, category=category)
@@ -122,7 +141,7 @@ class ImportService:
                     currency=row.currency,
                     payment_method_id=method_id,
                     category=_own_category(category, merchant),
-                    note="",
+                    note=row.note,
                     source="import",
                 )
             )
@@ -187,6 +206,16 @@ class ImportService:
         if not unknown:
             learned.by_name[name] = merchant
         return merchant
+
+
+def _id_or_none(value: str | None) -> uuid.UUID | None:
+    return uuid.UUID(value) if value else None
+
+
+def _checked(category: str, ids: tuple[str, ...]) -> str:
+    if category not in ids:
+        raise UnknownCategory(category)
+    return category
 
 
 def _own_category(category: str, merchant: Merchant) -> str | None:

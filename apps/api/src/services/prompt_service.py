@@ -5,10 +5,15 @@ from collections import Counter
 from db.repositories.merchant_descriptor_repository import MerchantDescriptorRepository
 from db.repositories.merchant_repository import MerchantRepository
 from db.repositories.merchant_rule_repository import MerchantRuleRepository
+from db.repositories.payment_method_repository import PaymentMethodRepository
 from db.repositories.transaction_repository import TransactionRepository
 from db.tables.user import User
+from services.category_service import CategoryService
 from services.prompts import (
+    AssistantFacts,
+    CategoryOption,
     KnownMerchant,
+    PaymentOption,
     ProfileFacts,
     Segment,
     merchant_prompt,
@@ -28,8 +33,10 @@ class PromptService:
         rules: MerchantRuleRepository,
         currencies: tuple[str, ...],
         known_limit: int,
+        others: tuple[CategoryService, PaymentMethodRepository],
     ) -> None:
         # pylint: disable=too-many-arguments,too-many-positional-arguments
+        self._categories, self._methods = others
         self._merchants, self._descriptors = repositories
         self._transactions = transactions
         self._rules = rules
@@ -57,6 +64,27 @@ class PromptService:
         """The merchant prompt, with their rules and the descriptors of their most used
         confirmed merchants (every store and terminal of one merchant, so variants match)."""
         rules = [rule.text for rule in await self._rules.list_for(user.id)]
+        known = await self._known(user)
+        options = await self.category_options(user)
+        prompt = merchant_prompt(self.facts(user), rules, known, ask_below, options)
+        return prompt + note_segments(note)
+
+    async def assistant(self, user: User, ask_below: int) -> AssistantFacts:
+        """Everything the import assistant is told about them."""
+        return AssistantFacts(
+            profile=self.facts(user),
+            rules=[rule.text for rule in await self._rules.list_for(user.id)],
+            known=await self._known(user),
+            categories=await self.category_options(user),
+            methods=[
+                PaymentOption(str(m.id), m.name, m.kind)
+                for m in await self._methods.list_for(user.id)
+            ],
+            ask_below=ask_below,
+        )
+
+    async def _known(self, user: User) -> list[KnownMerchant]:
+        """The descriptors of their most used confirmed merchants, up to the limit."""
         counts = Counter(await self._transactions.count_by_merchant(user.id))
         confirmed = {
             m.id: m for m in await self._merchants.list_for(user.id) if m.status == CONFIRMED
@@ -67,7 +95,7 @@ class PromptService:
         descriptors.sort(
             key=lambda d: (-counts[d.merchant_id], confirmed[d.merchant_id].name, d.descriptor)
         )
-        known = [
+        return [
             KnownMerchant(
                 d.descriptor,
                 confirmed[d.merchant_id].name,
@@ -75,4 +103,7 @@ class PromptService:
             )
             for d in descriptors[: self._known_limit]
         ]
-        return merchant_prompt(self.facts(user), rules, known, ask_below) + note_segments(note)
+
+    async def category_options(self, user: User) -> list[CategoryOption]:
+        """The categories the model may pick: the built-in ones and theirs, with their names."""
+        return [CategoryOption(c.id, c.name) for c in await self._categories.list(user)]

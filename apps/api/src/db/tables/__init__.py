@@ -3,6 +3,7 @@
 from db.tables.ai_settings import AiSettings
 from db.tables.ai_usage import AiUsage
 from db.tables.auth_session import AuthSession
+from db.tables.category import OwnCategory
 from db.tables.exchange_rate import ExchangeRate
 from db.tables.merchant import Merchant
 from db.tables.merchant_descriptor import MerchantDescriptor
@@ -19,6 +20,7 @@ __all__ = [
     "Merchant",
     "MerchantDescriptor",
     "MerchantRule",
+    "OwnCategory",
     "PaymentMethod",
     "Transaction",
     "User",

@@ -330,3 +330,32 @@
   max-width: 100%;
   margin: 8px 0 2px;
 }
+
+.swatchButton {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin: -4px 0;
+  border-radius: 8px;
+}
+
+.swatchButton:hover {
+  background: var(--surface-3);
+}
+
+.inlineName {
+  flex: 1;
+  min-width: 0;
+  padding: 2px 6px;
+  font: inherit;
+  color: var(--ink);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+}
+
+.inlineName:hover,
+.inlineName:focus {
+  border-color: var(--border);
+}

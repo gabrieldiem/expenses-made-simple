@@ -26,7 +26,15 @@ class UnknownCurrency(DomainError):
 
 
 class UnknownCategory(DomainError):
-    """Not one of the categories in resources/categories.json."""
+    """Neither a built-in category (resources/categories.json) nor one of yours."""
+
+
+class CategoryNotFound(DomainError):
+    """No such category of yours."""
+
+
+class CategoryNameTaken(DomainError):
+    """You already have a category with this name."""
 
 
 class InvalidMonth(DomainError):
@@ -67,6 +75,22 @@ class TooManyRules(DomainError):
 
 class ImportNotFound(DomainError):
     """No such import of yours."""
+
+
+class AiAnswerUnreadable(DomainError):
+    """The model's answer wasn't the JSON it was asked for."""
+
+
+class AssistantBusy(DomainError):
+    """The assistant is still answering the last message."""
+
+
+class ProposalNotFound(DomainError):
+    """No such proposal on this import, or it was already answered."""
+
+
+class ImportRowNotFound(DomainError):
+    """The import has no line with that index."""
 
 
 class ImportNotReady(DomainError):

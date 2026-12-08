@@ -5,7 +5,7 @@ from collections import defaultdict
 from collections.abc import Callable, Iterable
 from datetime import date, timedelta
 
-from services.catalog import load_categories, unsorted_category
+from services.catalog import is_own, load_categories, unsorted_category
 from services.money import format_month, month_start
 from services.overview_types import (
     CategoryShare,
@@ -74,9 +74,12 @@ def slices(grouped: dict[str, tuple[int, int]], order: list[str] | None = None) 
 
 
 def category_shares(month: list[Spend], previous: list[Spend]) -> list[CategoryShare]:
-    """Every category with spending in either period, largest first; Unsorted last."""
+    """Every category with spending in either period, largest first; Unsorted last. A person's
+    own categories count like the built-in ones."""
     now, before = group(month, lambda s: s.category), group(previous, lambda s: s.category)
-    ids = [c.id for c in load_categories()] + [unsorted_category().id]
+    built_in = [c.id for c in load_categories()]
+    own = sorted(c for c in {*now, *before} if is_own(c))
+    ids = built_in + own + [unsorted_category().id]
     shares = [
         CategoryShare(c, now.get(c, (0, 0))[0], before.get(c, (0, 0))[0], now.get(c, (0, 0))[1])
         for c in ids

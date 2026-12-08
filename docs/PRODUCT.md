@@ -30,6 +30,7 @@ Desktop (≥960 px) shows a side rail; phones show a dock at the bottom. The top
 - **Added by hand:** amount, currency, where (a merchant name), category, date (today or earlier, at most ten years back), what paid for it, a note. A new name becomes a confirmed merchant; a known name reuses it and suggests its category.
 - **Imported** from a statement (below), or **demo** (the seed).
 - A purchase's category is its own if set, else its merchant's. A merchant nobody could identify files its purchases as **Unsorted**.
+- **Categories** are the eight built-in ones plus any the person makes (Cloud, Kids), in Settings or through the assistant. Their own categories are usable everywhere a built-in one is and take one of the eight chart colors (the least used, unless they pick). Deleting one moves its merchants to Unsorted; purchases filed under it follow their merchant again.
 - Changing a purchase's category changes that purchase only. Confirming a merchant changes all of them.
 
 ## Statement imports
@@ -40,15 +41,18 @@ Desktop (≥960 px) shows a side rail; phones show a dock at the bottom. The top
 4. **Match** each descriptor against merchant memory: the exact descriptor first, then its **stem** (without trailing reference codes like `#10234`, `SUC 112`, `*2K4L87QZ1` or installment marks like `C.03/06`). A tail without digits is a name, so `MERPAGO*X` and `MERPAGO*Y` stay different sellers.
 5. **Guess** the rest: the merchant model gets every unknown descriptor at once and returns a merchant name, a category, a confidence (0–100) and a one-sentence reason in the person's language. A guess under 40, or with a category outside the catalog, is **unknown** and files as Unsorted.
 6. **Duplicates:** a row whose merchant, day, amount and currency match a recorded purchase is shown as already added and isn't added again.
-7. The person unticks rows to leave out, optionally says what paid for them, and **adds** them, or **discards** the import. An import never added or discarded is deleted after `imports.keep_days` (30).
-8. A failure (no key, key refused, provider busy or down, model refused, no table in the answer) ends the import with a reason and a way to fix it.
+7. **What paid:** the reading model also copies the statement's card line (network, bank, last four digits). When exactly one of the person's payment methods has those four digits in its name, it's chosen; otherwise the assistant proposes one, or a new one named after the card.
+8. **Review:** each line's category and merchant can be changed on the spot, and lines can be left out. Naming a line's merchant teaches merchant memory at once: that descriptor names the merchant from then on, and past purchases read from it follow.
+9. **The assistant** takes a first look as soon as the lines are matched, and answers whatever the person writes. It sees every line and what the app knows about them (categories, cards, rules, confirmed merchants), and **proposes** changes (a line's category or merchant, leaving lines out, notes, the card, a new card or category, a rule) and **asks** what it can't work out, with options to click. Nothing changes until the person applies; what they apply is stored right away. When they state a general preference, it proposes the rule itself, so nothing has to be said twice. It never proposes the same change twice.
+10. The person **adds** the lines left in, or **discards** the import. An import never added or discarded is forgotten after `imports.keep_minutes`.
+11. A failure (no key, key refused, provider busy or down, model refused, no table in the answer) ends the import with a reason and a way to fix it. When the assistant can't answer, the lines stay as they are and it says why.
 
 ## Merchant memory
 
 - A merchant is **confirmed** (by the person, or added by hand), **guessed** (by the AI) or **unknown**.
 - A guess **needs your eye** when it isn't confirmed and its confidence is below the person's threshold (`ai.ask_below`, 90 by default, adjustable 50–99 in Settings). Merchant memory lists them, least sure first.
 - Confirming sets a name and category; every past and future purchase from that merchant follows, and the merchant joins the prompt as a known example.
-- **Rules** are plain sentences the person writes ("anything from YPF is Transport"), up to 50, added to the merchant prompt word for word.
+- **Rules** are plain sentences ("anything from YPF is Transport"), written in Settings or proposed by the assistant, up to 50, added to the merchant prompt word for word. The same rule is never stored twice.
 - **Trust** of a purchase: *you* (confirmed or added by hand), *AI* (a confident guess), *review* (needs your eye).
 
 ## The overview

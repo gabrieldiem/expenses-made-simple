@@ -14,7 +14,8 @@ from db.repositories.transaction_repository import TransactionRepository
 from db.tables.merchant import Merchant
 from db.tables.merchant_descriptor import MerchantDescriptor
 from db.tables.user import User
-from services.catalog import category_ids, check_category
+from services.catalog import UNSORTED
+from services.category_service import CategoryService
 from services.conversion import converted
 from services.errors import CannotMergeIntoItself, InvalidEmoji, MerchantNotFound
 from services.images import logo_png
@@ -65,9 +66,11 @@ class MerchantService:
             TransactionRepository,
             ExchangeRateRepository,
         ],
+        categories: CategoryService,
         now: Callable[[], datetime],
     ) -> None:
         self._merchants, self._descriptors, self._transactions, self._rates = repositories
+        self._categories = categories
         self._now = now
 
     async def memory(self, user: User, ask_below: int) -> list[MerchantEntry]:
@@ -117,9 +120,9 @@ class MerchantService:
         if changes.name is not None:
             merchant.name = changes.name.strip()
         if changes.category is not None:
-            merchant.category = check_category(changes.category)
+            merchant.category = await self._categories.check(user, changes.category)
         touched = changes.name is not None or changes.category is not None
-        if touched and merchant.category in category_ids():
+        if touched and merchant.category != UNSORTED:
             merchant.status, merchant.confidence, merchant.confirmed_at = (
                 CONFIRMED,
                 100,

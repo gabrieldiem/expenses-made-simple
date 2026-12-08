@@ -1,3 +1,4 @@
+import { categoryLabel } from '../../components/categoryColor';
 import { CalendarDays, HelpCircle, Plus, TrendingUp, Upload } from 'lucide-react';
 import { Link, useNavigate } from 'react-router';
 
@@ -12,7 +13,7 @@ import ui from '../../components/ui.module.css';
 import { CumulativeLine } from '../../charts/CumulativeLine';
 import { Sparkline } from '../../charts/Sparkline';
 import { useI18n } from '../../i18n/context';
-import { categoryKey, formatDay, formatMoney, monthName } from '../../i18n/format';
+import { formatDay, formatMoney, monthName } from '../../i18n/format';
 import { usePeriod } from '../period';
 import {
   CategoriesCard,
@@ -282,7 +283,7 @@ function InsightCard({
     switch (insight.key) {
       case 'insight_moved':
         return [
-          t('insight_moved_title', { category: t(categoryKey(String(v.category))) }),
+          t('insight_moved_title', { category: categoryLabel(String(v.category), t) }),
           t('insight_moved_body', {
             amount,
             direction: t(v.direction === 'more' ? 'more_word' : 'less_word'),

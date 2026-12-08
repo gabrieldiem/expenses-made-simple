@@ -64,10 +64,11 @@ async def test_a_pdf_with_text_sends_only_its_text_and_each_row_is_matched(
         ("CURSOR, AI POWERED IDE", "ai", "subscriptions"),
     ]
     assert item["skipped"] == {"payment": 1}
+    # Reading, guessing, and the assistant's first look.
     assert item["usage"] == {
-        "input_tokens": 15_000,
-        "output_tokens": 1_200,
-        "cost_usd": "0.00210000",
+        "input_tokens": 20_000,
+        "output_tokens": 1_500,
+        "cost_usd": "0.00275000",
     }
 
 
@@ -152,7 +153,7 @@ async def test_a_csv_with_known_columns_is_read_without_the_ai_reading_it(
     csv = 'Fecha,Detalle,Importe\n01/12/2026,FARMACITY 215,"12.400,00"\n'
     item = await _read(client, ai, data=csv.encode(), media_type="text/csv", name="movs.csv")
     assert (item["status"], item["how"]) == ("ready", "table")
-    assert [kind for kind, _, _ in ai.calls] == ["guess"]
+    assert [kind for kind, _, _ in ai.calls] == ["guess", "assist"]
 
 
 async def test_without_a_key_a_csv_still_imports_with_merchants_left_for_you(
@@ -314,30 +315,6 @@ async def test_a_category_picked_before_adding_is_kept_and_learned(client, me, a
     assert refused.json()["detail"]["code"] == "unknown_category"
 
 
-async def test_recategorizing_tells_the_ai_what_was_off_and_can_keep_it_as_a_rule(
-    client, me, ai, mid_december
-):
-    item = await _read(client, ai, markdown=DELIVERY, guesses=DELIVERY_GUESSES)
-    ai.guesses = {
-        **DELIVERY_GUESSES,
-        "RAPPI*PROPINA": ("Rappi", "shopping", 95, "Tips are extras."),
-    }
-    note = "Rappi tips go with whatever I ordered"
-    redone = await client.post(
-        f"/api/imports/{item['id']}/recategorize", json={"note": note, "remember": True}
-    )
-    assert (redone.status_code, redone.json()["status"]) == (202, "matching")
-    after = (await client.get(f"/api/imports/{item['id']}")).json()
-    assert after["status"] == "ready" and after["notice"] is None
-    assert {r["descriptor"]: r["category"] for r in after["rows"]}["RAPPI*PROPINA"] == "shopping"
-    [(_, _, system)] = [c for c in ai.calls if c[0] == "guess"][-1:]
-    assert note in system
-    assert [r["text"] for r in (await client.get("/api/ai/rules")).json()] == [note]
-    await client.post(f"/api/imports/{item['id']}/add", json={})
-    late = await client.post(f"/api/imports/{item['id']}/recategorize", json={"note": note})
-    assert late.status_code == 409
-
-
 async def test_reading_again_with_a_note_puts_it_in_the_reading_prompt(
     client, me, ai, mid_december
 ):
@@ -352,12 +329,66 @@ async def test_reading_again_with_a_note_puts_it_in_the_reading_prompt(
     assert "Dates are month first: it's a US statement" in system
 
 
-async def test_when_the_ai_cant_guess_again_the_rows_stay_and_the_import_says_why(
+async def test_the_statements_card_picks_the_payment_method_with_its_last_four_digits(
     client, me, ai, mid_december
 ):
-    item = await _read(client, ai, markdown=DELIVERY, guesses=DELIVERY_GUESSES)
-    ai.error = AiKeyRejected("401")
-    await client.post(f"/api/imports/{item['id']}/recategorize", json={"note": "try again"})
-    after = (await client.get(f"/api/imports/{item['id']}")).json()
-    assert (after["status"], after["notice"]) == ("ready", "ai_key_rejected")
-    assert after["rows"] == item["rows"]
+    visa = (await client.post("/api/payment-methods", json={"name": "Visa Galicia 4821"})).json()
+    await client.post("/api/payment-methods", json={"name": "Amex 1004"})
+    item = await _read(client, ai, markdown="Card: Visa Banco Galicia ending 4821\n\n" + TABLE)
+    assert (item["card"], item["payment_method_id"]) == (
+        "Visa Banco Galicia ending 4821",
+        visa["id"],
+    )
+    await client.post(f"/api/imports/{item['id']}/add", json={})
+    listed = (await client.get("/api/transactions?month=2026-12")).json()["items"]
+    assert {i["payment_method_id"] for i in listed} == {visa["id"]}
+
+    unknown = await _read(client, ai, markdown="Card: unknown\n" + TABLE.replace("2026", "2025"))
+    assert (unknown["card"], unknown["payment_method_id"]) == ("", None)
+
+
+async def test_naming_a_lines_merchant_teaches_memory_and_past_purchases_follow(
+    client, me, ai, db_session, mid_december
+):
+    first = await _read(client, ai)
+    await client.post(f"/api/imports/{first['id']}/add", json={})
+    again = "| Date | Description | Cur | Amount | Kind |\n|---|---|---|---|---|\n"
+    again += "| 10/12/2026 | ZZZ*MISC 0041 | ARS | 1.300,00 | purchase |\n"
+    item = await _read(client, ai, markdown=again)
+    assert item["rows"][0]["match"] == "memory"
+
+    changed = await client.patch(
+        f"/api/imports/{item['id']}/rows/0",
+        json={"merchant_name": "Carrefour Express", "category": "groceries"},
+    )
+    row = changed.json()["rows"][0]
+    assert (row["name"], row["match"], row["category"]) == (
+        "Carrefour Express",
+        "edited",
+        "groceries",
+    )
+    merchant = (
+        await db_session.execute(select(Merchant).where(Merchant.name == "Carrefour Express"))
+    ).scalar_one()
+    assert (merchant.status, merchant.category) == ("confirmed", "groceries")
+    old = await db_session.execute(select(Merchant).where(Merchant.name == "Unknown"))
+    assert old.scalar_one_or_none() is None  # nothing was left on it
+
+    await client.post(f"/api/imports/{item['id']}/add", json={})
+    listed = (await client.get("/api/transactions?month=2026-12")).json()["items"]
+    express = [i for i in listed if i["descriptor"] == "ZZZ*MISC 0041"]
+    assert [(i["merchant"]["name"], i["category"]) for i in express] == [
+        ("Carrefour Express", "groceries")
+    ] * 2
+
+
+async def test_lines_left_out_stay_out_and_notes_go_with_the_purchase(client, me, ai, mid_december):
+    item = await _read(client, ai)
+    path = f"/api/imports/{item['id']}/rows"
+    await client.patch(f"{path}/3", json={"included": False})
+    await client.patch(f"{path}/0", json={"note": "Mom's medicine"})
+    assert (await client.patch(f"{path}/99", json={"note": "x"})).status_code == 404
+    assert (await client.post(f"/api/imports/{item['id']}/add", json={})).json() == {"added": 4}
+    listed = (await client.get("/api/transactions?month=2026-12")).json()["items"]
+    assert {i["descriptor"]: i["note"] for i in listed}["FARMACITY 215"] == "Mom's medicine"
+    assert "ZZZ*MISC 0041" not in {i["descriptor"] for i in listed}

@@ -50,7 +50,7 @@ class SegmentResponse(BaseModel):
 class PromptResponse(BaseModel):
     """A prompt exactly as the model gets it, and which model gets it."""
 
-    kind: Literal["reading", "merchant"]
+    kind: Literal["reading", "merchant", "assistant"]
     model: str
     segments: list[SegmentResponse]
     characters: int

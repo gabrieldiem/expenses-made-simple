@@ -4,6 +4,7 @@ import { Outlet, useLocation, useNavigate } from 'react-router';
 
 import {
   useCatalog,
+  useCategories,
   useHealth,
   useLogout,
   useMemory,
@@ -53,8 +54,11 @@ export function AppShell() {
   const overview = useOverview(month, currency).data;
   const review = useMemory().data?.review.length ?? 0;
 
-  // Idempotent: category colors follow the catalog before anything below renders one.
-  if (catalog) registerCategories(catalog.categories);
+  // Idempotent: category colors and names follow their own list (or the catalog until it
+  // arrives) before anything below renders one.
+  const categories = useCategories().data;
+  if (categories) registerCategories(categories);
+  else if (catalog) registerCategories(catalog.categories);
 
   const openAddExpense = useCallback(() => setAdding(true), [setAdding]);
   // Choosing or dropping a file only stages it: nothing leaves the browser until the person

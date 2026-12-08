@@ -25,6 +25,9 @@ export type AuthOptions = { google: boolean; dev_login: boolean };
 export type DevLoginBody = { email: string; language?: Language; display_name?: string };
 
 export type Category = { id: string; color: number };
+/** A category as one person has it: `name` is theirs for their own, null for a built-in one
+ * (named with `cat_<id>`). */
+export type CategoryItem = Category & { name: string | null; own: boolean };
 export type Pricing = {
   input_per_mtok: string;
   output_per_mtok: string;
@@ -114,7 +117,7 @@ export type Merchant = MerchantLook & {
 export type Memory = { currency: string; ask_below: number; review: Merchant[]; known: Merchant[] };
 
 export type ImportStatus = 'reading' | 'matching' | 'ready' | 'added' | 'failed';
-export type ImportMatch = 'memory' | 'pattern' | 'name' | 'ai' | 'unknown' | 'duplicate';
+export type ImportMatch = 'memory' | 'pattern' | 'name' | 'ai' | 'unknown' | 'duplicate' | 'edited';
 export type ImportHow = 'table' | 'text' | 'vision';
 export type TokenUsage = { input_tokens: number; output_tokens: number; cost_usd: string };
 export type ImportRow = {
@@ -133,7 +136,45 @@ export type ImportRow = {
   /** For an installment: which of how many, how many are left, and about what the purchase
    * comes to (the api's sum). */
   installment: { number: number; count: number; left: number; total_minor: number } | null;
+  /** Whether it goes in when the import is added, and the note kept with the purchase. */
+  included: boolean;
+  note: string;
 };
+export type ActionType =
+  | 'set_category'
+  | 'set_merchant'
+  | 'leave_out'
+  | 'put_back'
+  | 'add_note'
+  | 'use_payment_method'
+  | 'new_payment_method'
+  | 'new_category'
+  | 'add_rule';
+/** A change the assistant proposes. `value`: a category id or new:<name>, a merchant name, a
+ * note, a payment method id or new:<name>, a new name, or a rule. `why` is the assistant's own
+ * words. */
+export type ProposedAction = {
+  id: string;
+  type: ActionType;
+  rows: number[];
+  value: string;
+  detail: string;
+  why: string;
+  state: 'proposed' | 'applied' | 'skipped' | 'failed';
+};
+export type AssistantQuestion = { id: string; text: string; options: string[] };
+export type Proposal = {
+  id: string;
+  state: 'open' | 'answered';
+  actions: ProposedAction[];
+  questions: AssistantQuestion[];
+};
+export type AssistantTurn = {
+  role: 'person' | 'assistant';
+  text: string;
+  proposal: Proposal | null;
+};
+export type Assistant = { busy: boolean; notice: string | null; turns: AssistantTurn[] };
 export type StatementImport = {
   id: string;
   file_name: string;
@@ -145,7 +186,11 @@ export type StatementImport = {
   how: ImportHow | null;
   model: string;
   markdown: string;
+  /** The card the statement says it's for, and what paid (one of their payment methods). */
+  card: string;
+  payment_method_id: string | null;
   rows: ImportRow[];
+  assistant: Assistant;
   skipped: Record<string, number>;
   added_count: number;
   usage: TokenUsage;
@@ -188,7 +233,7 @@ export type AiUsage = {
   this_month_main: number | null;
   all_time_main: number | null;
 };
-export type PromptKind = 'reading' | 'merchant';
+export type PromptKind = 'reading' | 'merchant' | 'assistant';
 export type Prompt = {
   kind: PromptKind;
   model: string;

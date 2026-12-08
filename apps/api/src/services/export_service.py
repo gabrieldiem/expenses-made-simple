@@ -6,6 +6,7 @@ from collections.abc import Callable
 from datetime import datetime
 from typing import Any
 
+from db.repositories.category_repository import CategoryRepository
 from db.repositories.exchange_rate_repository import ExchangeRateRepository
 from db.repositories.merchant_descriptor_repository import MerchantDescriptorRepository
 from db.repositories.merchant_repository import MerchantRepository
@@ -32,8 +33,10 @@ class ExportService:
             MerchantRuleRepository,
             MerchantDescriptorRepository,
         ],
+        categories: CategoryRepository,
         now: Callable[[], datetime],
     ) -> None:
+        self._categories = categories
         (
             self._transactions,
             self._merchants,
@@ -101,12 +104,19 @@ class ExportService:
                 for r in await self._rates.list_for(user.id)
             ],
             "rules": [r.text for r in await self._rules.list_for(user.id)],
+            # The ones they made. Purchases and merchants refer to them by `id`.
+            "categories": [
+                {"id": c.key, "name": c.name, "color": c.color}
+                for c in await self._categories.list_for(user.id)
+            ],
         }
 
     async def as_csv(self, user: User) -> str:
         """One line per purchase, amounts in major units with a dot."""
         methods = {m.id: m.name for m in await self._methods.list_for(user.id)}
         descriptors, _ = await self._descriptors_by(user)
+        # A category they made is written by its name; built-in ones by their id.
+        names = {c.key: c.name for c in await self._categories.list_for(user.id)}
         out = io.StringIO()
         writer = csv.writer(out)
         writer.writerow(
@@ -127,7 +137,7 @@ class ExportService:
                     t.occurred_on.isoformat(),
                     m.name,
                     descriptors.get(t.descriptor_id, ""),
-                    category_of(t, m),
+                    names.get(category_of(t, m), category_of(t, m)),
                     t.currency,
                     f"{t.amount_minor / 100:.2f}",
                     methods.get(t.payment_method_id, "") if t.payment_method_id else "",

@@ -9,6 +9,8 @@ A statement goes through two model calls with different jobs:
 - **Reading** (`AiGateway.read_statement`): the PDF or picture goes in, a markdown table comes out. The prompt forbids interpretation. This is the expensive part (a whole document of input), so it runs on a small vision model (Haiku 5.5 by default) at low effort.
 - **Understanding merchants** (`AiGateway.guess_merchants`): only the descriptors memory doesn't know, all in one request, with structured output (a JSON schema with the category as an enum). Most imports after the first few send few or none, because memory answers.
 
+A third call, **the assistant** (`AiGateway.assist`), comes after both: see below.
+
 Keeping the model to copying means the api can check everything that matters: dates, amounts, currencies and duplicates are parsed in `services/markdown_table.py`, not trusted from the model. A model that adds up a column or fixes a date wrongly can't corrupt totals.
 
 ## Prompts are built in one place and shown
@@ -16,6 +18,17 @@ Keeping the model to copying means the api can check everything that matters: da
 `services/prompts.py` builds both prompts as segments, marking the ones that came from the person (profile, threshold, rules, confirmed merchants). `GET /api/ai/prompts/{kind}` returns those same segments, and Settings renders them. If you change what a prompt says, change it there and nowhere else; the preview follows. The prompts are in English for every person; the merchant model writes its reasons in the person's language.
 
 The merchant prompt lists up to `ai.known_merchants_in_prompt` confirmed merchants, most used first, so the model reuses their names for close variants. The descriptors to identify go in the user turn, keeping the system prompt stable between imports.
+
+## The assistant proposes, the api decides
+
+The assistant gets the whole import (in the last message, rebuilt for every request so it sees the lines after changes already applied) and a system prompt with the person's categories, cards, rules and confirmed merchants. It answers with strict JSON: a message, actions and questions. Every action is checked in `services/import_assistant.py` before it's shown (its lines exist and aren't duplicates, its category or card is theirs or is created in the same answer; plain names are resolved to ids), and repeats of changes already on screen are dropped. Only actions the person applies run, through `ImportEditor`, the same code their own edits use, so the two can't disagree.
+
+Traps:
+
+- The conversation lives in the pending import, in memory, like the rest of it. Earlier answers go back to the model as the JSON they were, so it knows what it already proposed.
+- Its first look runs right after matching in the same background job. On a server without AI it's skipped quietly; a failure is a `notice` on the conversation, never on the import.
+- Logs say how many actions were dropped and their types, never their values: those can be the person's words.
+- The web describes actions from their type and values with its own copy; only the message, the questions and each `why` are the model's prose.
 
 ## Background reading
 

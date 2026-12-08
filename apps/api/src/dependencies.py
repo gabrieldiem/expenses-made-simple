@@ -20,6 +20,7 @@ from clients.bedrock_retention import BedrockRetentionGuard
 from clients.chat_completions_client import ChatCompletionsGateway
 from clients.google_oauth_client import GoogleOAuthClient
 from clock import local_today, utc_now
+from db.repositories.category_repository import CategoryRepository
 from db.repositories.ai_settings_repository import AiSettingsRepository
 from db.repositories.ai_usage_repository import AiUsageRepository
 from db.repositories.exchange_rate_repository import ExchangeRateRepository
@@ -35,10 +36,13 @@ from initializers import init_logger
 from services.ai_settings_service import AiDefaults, AiSettingsService
 from services.ai_types import AiGateway
 from services.catalog import provider
+from services.category_service import CategoryService
 from services.auth_service import AuthService, NewAccount
 from services.demo_seed import DemoRepositories, DemoSeedService
 from services.export_service import ExportService
 from services.google_identity import GoogleSignIn
+from services.import_assistant import AssistantParts, ImportAssistant
+from services.import_edits import EditorParts, ImportEditor
 from services.import_jobs import ImportJobs
 from services.import_reader import ImportReader, ReaderRepositories, ReaderServices
 from services.import_service import ImportService
@@ -217,6 +221,7 @@ def get_export_service(session: AsyncSession = DB_SESSION) -> ExportService:
             MerchantRuleRepository(session),
             MerchantDescriptorRepository(session),
         ),
+        CategoryRepository(session),
         utc_now,
     )
 
@@ -277,6 +282,7 @@ def build_prompt_service(session: AsyncSession) -> PromptService:
         MerchantRuleRepository(session),
         settings.currencies,
         settings.ai_known_merchants_in_prompt,
+        (CategoryService(CategoryRepository(session)), PaymentMethodRepository(session)),
     )
 
 
@@ -307,6 +313,11 @@ def get_rule_service(session: AsyncSession = DB_SESSION) -> RuleService:
 # --- Money ---
 
 
+def get_category_service(session: AsyncSession = DB_SESSION) -> CategoryService:
+    """FastAPI dependency provider for CategoryService."""
+    return CategoryService(CategoryRepository(session))
+
+
 def get_payment_method_service(session: AsyncSession = DB_SESSION) -> PaymentMethodService:
     """FastAPI dependency provider for PaymentMethodService."""
     return PaymentMethodService(PaymentMethodRepository(session))
@@ -325,7 +336,10 @@ def get_transaction_service(session: AsyncSession = DB_SESSION) -> TransactionSe
             MerchantRepository(session),
             ExchangeRateRepository(session),
         ),
-        PaymentMethodService(PaymentMethodRepository(session)),
+        (
+            PaymentMethodService(PaymentMethodRepository(session)),
+            CategoryService(CategoryRepository(session)),
+        ),
         settings.currencies,
         today,
     )
@@ -340,6 +354,7 @@ def get_merchant_service(session: AsyncSession = DB_SESSION) -> MerchantService:
             TransactionRepository(session),
             ExchangeRateRepository(session),
         ),
+        CategoryService(CategoryRepository(session)),
         utc_now,
     )
 
@@ -385,9 +400,32 @@ def get_import_service(
             MerchantDescriptorRepository(session),
             TransactionRepository(session),
         ),
-        PaymentMethodService(PaymentMethodRepository(session)),
+        (
+            PaymentMethodService(PaymentMethodRepository(session)),
+            CategoryService(CategoryRepository(session)),
+        ),
         (settings.ai_max_file_mb * 1024 * 1024, utc_now),
     )
+
+
+def build_import_editor(session: AsyncSession) -> ImportEditor:
+    """ImportEditor wired to a session."""
+    return ImportEditor(
+        EditorParts(
+            merchants=MerchantRepository(session),
+            descriptors=MerchantDescriptorRepository(session),
+            transactions=TransactionRepository(session),
+            payment_methods=PaymentMethodService(PaymentMethodRepository(session)),
+            categories=CategoryService(CategoryRepository(session)),
+            rules=RuleService(MerchantRuleRepository(session)),
+        ),
+        utc_now,
+    )
+
+
+def get_import_editor(session: AsyncSession = DB_SESSION) -> ImportEditor:
+    """FastAPI dependency provider for ImportEditor."""
+    return build_import_editor(session)
 
 
 def build_import_reader(session: AsyncSession, gateways: dict[str, AiGateway]) -> ImportReader:
@@ -398,15 +436,41 @@ def build_import_reader(session: AsyncSession, gateways: dict[str, AiGateway]) -
             merchants=MerchantRepository(session),
             descriptors=MerchantDescriptorRepository(session),
             transactions=TransactionRepository(session),
+            payment_methods=PaymentMethodRepository(session),
         ),
         ReaderServices(
             ai=build_ai_settings_service(session, gateways),
             prompts=build_prompt_service(session),
             usage=build_usage_service(session),
+            categories=CategoryService(CategoryRepository(session)),
         ),
         settings.currencies,
         (utc_now, today),
     )
+
+
+def build_import_assistant(
+    session: AsyncSession, gateways: dict[str, AiGateway]
+) -> ImportAssistant:
+    """ImportAssistant wired to a session."""
+    return ImportAssistant(
+        AssistantParts(
+            users=UserRepository(session),
+            ai=build_ai_settings_service(session, gateways),
+            prompts=build_prompt_service(session),
+            usage=build_usage_service(session),
+            logger=logger,
+        ),
+        build_import_editor(session),
+    )
+
+
+def get_import_assistant(
+    session: AsyncSession = DB_SESSION,
+    gateways: dict[str, AiGateway] = Depends(get_ai_gateways),
+) -> ImportAssistant:
+    """FastAPI dependency provider for ImportAssistant."""
+    return build_import_assistant(session, gateways)
 
 
 @asynccontextmanager
@@ -417,7 +481,14 @@ async def _own_session() -> AsyncIterator[AsyncSession]:
 
 def get_import_jobs(gateways: dict[str, AiGateway] = Depends(get_ai_gateways)) -> ImportJobs:
     """Background reading of imports, in sessions of their own. Tests replace it."""
-    return ImportJobs(_own_session, partial(build_import_reader, gateways=gateways), logger)
+    return ImportJobs(
+        _own_session,
+        (
+            partial(build_import_reader, gateways=gateways),
+            partial(build_import_assistant, gateways=gateways),
+        ),
+        logger,
+    )
 
 
 # --- Operator ---

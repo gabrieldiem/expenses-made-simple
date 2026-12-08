@@ -17,6 +17,7 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 
 from services.ai_types import Usage
+from services.assistant_types import Conversation
 from services.errors import TooManyImports
 from services.import_types import ImportRow
 
@@ -41,7 +42,12 @@ class PendingImport:
     how: str | None = None
     model: str = ""
     markdown: str = ""
+    # The card the statement says it's for (network, bank, last digits), and what paid for it:
+    # one of the person's payment methods, by id.
+    card: str = ""
+    payment_method_id: str | None = None
     rows: list[ImportRow] = field(default_factory=list)
+    assistant: Conversation = field(default_factory=Conversation)
     skipped: Counter = field(default_factory=Counter)
     added_count: int = 0
     finished_at: datetime | None = None
@@ -57,7 +63,8 @@ class PendingImport:
 
     def forget_content(self) -> None:
         """Drop what was read: once added or discarded, only the counts stay."""
-        self.markdown, self.rows = "", []
+        self.markdown, self.rows, self.card = "", [], ""
+        self.assistant = Conversation()
 
 
 class PendingImports:

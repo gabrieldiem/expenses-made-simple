@@ -31,7 +31,7 @@ from services.ai_settings_service import AiSettingsService, AiView
 from services.catalog import provider as find_provider
 from services.errors import RuleNotFound
 from services.prompt_service import PromptService
-from services.prompts import render
+from services.prompts import assistant_prompt, render
 from services.rule_service import RuleService
 from services.usage_service import UsageService
 
@@ -104,7 +104,7 @@ async def check(
 
 @router.get("/prompts/{kind}", response_model=PromptResponse, responses=error_responses(401))
 async def prompt(
-    kind: Literal["reading", "merchant"],
+    kind: Literal["reading", "merchant", "assistant"],
     user: User = Depends(get_current_user),
     ai: AiSettingsService = Depends(get_ai_settings_service),
     prompts: PromptService = Depends(get_prompt_service),
@@ -114,8 +114,10 @@ async def prompt(
     model = view.model
     if kind == "reading":
         segments = prompts.reading(user)
-    else:
+    elif kind == "merchant":
         segments = await prompts.merchant(user, view.ask_below)
+    else:
+        segments = assistant_prompt(await prompts.assistant(user, view.ask_below))
     return PromptResponse(
         kind=kind,
         model=model,
