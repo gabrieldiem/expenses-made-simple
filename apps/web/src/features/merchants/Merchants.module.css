@@ -137,7 +137,7 @@
 .head,
 .row {
   display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 140px 150px 80px 110px;
+  grid-template-columns: minmax(0, 2fr) 140px 150px 80px 110px 44px;
   gap: 14px;
   align-items: center;
   padding: 0 14px;
@@ -195,15 +195,196 @@
 
   .head,
   .row {
-    grid-template-columns: minmax(0, 1fr) 110px 90px;
+    grid-template-columns: minmax(0, 1fr) 96px 44px;
+    gap: 8px;
+    padding: 0 6px 0 10px;
   }
 
-  .head > :nth-child(1),
-  .row > :nth-child(1),
+  .head > :nth-child(2),
+  .row > :nth-child(2),
+  .head > :nth-child(3),
+  .row > :nth-child(3),
   .head > :nth-child(4),
-  .row > :nth-child(4),
-  .head > :nth-child(5),
-  .row > :nth-child(5) {
+  .row > :nth-child(4) {
     display: none;
+  }
+}
+
+.who {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-width: 0;
+  padding: 6px 0;
+}
+
+.who > span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.descriptors {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 11.5px;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+.descriptors code {
+  overflow: hidden;
+  padding: 0 5px;
+  text-overflow: ellipsis;
+  font-size: 11px;
+  background: var(--surface-3);
+  border-radius: 5px;
+}
+
+.descriptors span {
+  flex: none;
+}
+
+.edit {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--ink-2);
+  background: none;
+  border: 0;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.edit:hover,
+.edit:focus-visible {
+  color: var(--ink);
+  background: var(--surface-3);
+}
+
+.edit svg {
+  width: 16px;
+  height: 16px;
+}
+
+.alsoAs {
+  margin: 6px 0 0;
+  overflow-wrap: anywhere;
+  font-family: ui-monospace, monospace;
+  font-size: 11.5px;
+  color: var(--ink-2);
+}
+
+.help {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+
+.bad {
+  color: var(--up);
+}
+
+.look {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  margin-top: 4px;
+}
+
+.lookButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.emojiRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.emojiInput {
+  width: 64px;
+  font-size: 18px;
+  text-align: center;
+}
+
+.emojiPicks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+.emojiPick {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  font-size: 18px;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  cursor: pointer;
+}
+
+.emojiPick:hover,
+.emojiOn {
+  background: var(--surface-3);
+  border-color: var(--border);
+}
+
+.descriptorList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.descriptorList code {
+  display: inline-block;
+  padding: 4px 9px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  background: var(--surface-3);
+  border-radius: 8px;
+}
+
+.sheetFoot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.merge {
+  margin-top: 18px;
+  padding-top: 6px;
+  border-top: 1px solid var(--grid);
+}
+
+.mergeRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.mergeRow select {
+  flex: 1;
+  min-width: 160px;
+}
+
+@media (max-width: 820px) {
+  .emojiPick {
+    width: 44px;
+    height: 44px;
   }
 }

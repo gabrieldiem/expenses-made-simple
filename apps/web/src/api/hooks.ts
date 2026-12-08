@@ -5,6 +5,7 @@ import { ApiError, apiRequest } from './client';
 import type {
   AiChoices,
   AiSettings,
+  AiUsage,
   AuthOptions,
   Catalog,
   DevLoginBody,
@@ -197,6 +198,50 @@ export function useConfirmMerchant() {
   });
 }
 
+/** Rename, recategorize or give an emoji (`null` removes it). */
+export function usePatchMerchant() {
+  return useMerchantMutation(
+    ({ id, ...body }: { id: string; name?: string; category?: string; emoji?: string | null }) =>
+      apiRequest<{ merchant: Merchant }>(`/merchants/${id}`, { method: 'PATCH', body }),
+  );
+}
+
+export function useUploadLogo() {
+  return useMerchantMutation(({ id, file }: { id: string; file: File }) =>
+    apiRequest<{ merchant: Merchant }>(`/merchants/${id}/logo`, { method: 'PUT', file }),
+  );
+}
+
+export function useRemoveLogo() {
+  return useMerchantMutation((id: string) =>
+    apiRequest<{ merchant: Merchant }>(`/merchants/${id}/logo`, { method: 'DELETE' }),
+  );
+}
+
+/** Move every descriptor and purchase of one merchant into another, and drop the first. */
+export function useMergeMerchant() {
+  return useMerchantMutation(({ id, into }: { id: string; into: string }) =>
+    apiRequest<{ merchant: Merchant }>(`/merchants/${id}/merge`, {
+      method: 'POST',
+      body: { into },
+    }),
+  );
+}
+
+function useMerchantMutation<T>(request: (body: T) => Promise<{ merchant: Merchant }>) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: request,
+    onSuccess: () => {
+      invalidateSpending(client);
+      void client.invalidateQueries({ queryKey: ['prompt'] });
+    },
+  });
+}
+
+export const logoUrl = (merchantId: string, version: number) =>
+  `/api/merchants/${merchantId}/logo?v=${version}`;
+
 // --- Imports ---
 
 export function useImports() {
@@ -225,15 +270,19 @@ export function useUploadStatement() {
   const client = useQueryClient();
   return useMutation({
     mutationKey: uploadKey,
-    mutationFn: (file: File) =>
+    mutationFn: ({ file, password }: { file: File; password?: string }) =>
       apiRequest<StatementImport>('/imports', {
         method: 'POST',
         file,
-        headers: { 'X-File-Name': encodeURIComponent(file.name) },
+        headers: {
+          'X-File-Name': encodeURIComponent(file.name),
+          ...(password ? { 'X-File-Password': encodeURIComponent(password) } : {}),
+        },
       }),
     onSuccess: (item) => {
       client.setQueryData(['imports', item.id], item);
       void client.invalidateQueries({ queryKey: ['imports'], exact: true });
+      void client.invalidateQueries({ queryKey: ['ai', 'usage'] });
     },
   });
 }
@@ -335,6 +384,7 @@ function useAiMutation<T>(request: (body: T) => Promise<AiSettings>) {
     mutationFn: request,
     onSuccess: (settings) => {
       client.setQueryData(['ai'], settings);
+      void client.invalidateQueries({ queryKey: ['ai', 'usage'] });
       void client.invalidateQueries({ queryKey: ['prompt'] });
       void client.invalidateQueries({ queryKey: ['merchants'] });
       void client.invalidateQueries({ queryKey: ['overview'] });
@@ -350,6 +400,13 @@ export const useSaveAiKey = () =>
   );
 export const useForgetAiKey = () =>
   useAiMutation(() => apiRequest<AiSettings>('/ai/key', { method: 'DELETE' }));
+
+export function useAiUsage() {
+  return useQuery({
+    queryKey: ['ai', 'usage'],
+    queryFn: ({ signal }) => apiRequest<AiUsage>('/ai/usage', { signal }),
+  });
+}
 
 export function useCheckAi() {
   return useMutation({ mutationFn: () => apiRequest<null>('/ai/check', { method: 'POST' }) });

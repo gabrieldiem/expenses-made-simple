@@ -106,7 +106,7 @@ describe('adding an expense by hand', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Add expense' }));
     const dialog = await screen.findByRole('dialog', { name: 'Add an expense' });
     await userEvent.type(within(dialog).getByLabelText('Amount'), '14.500');
-    expect(within(dialog).getByText(/US\$ 10 at \$ 1,450 per US\$/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/US\$ 10 at \$ 1\.450 per US\$/)).toBeInTheDocument();
     await userEvent.type(within(dialog).getByLabelText('Where'), 'Feria del barrio');
     await userEvent.click(within(dialog).getByRole('radio', { name: 'Dining' }));
     await userEvent.click(within(dialog).getByRole('button', { name: 'Add expense' }));

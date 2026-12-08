@@ -27,6 +27,7 @@ import { ShellContext } from './shell';
 import { useTheme } from './useTheme';
 import { useToast } from './toast';
 import { errorMessageKey } from '../api/errors';
+import { holdFile } from '../features/import/heldFiles';
 
 const TITLES: Record<string, MessageKey> = {
   overview: 'nav_overview',
@@ -56,10 +57,13 @@ export function AppShell() {
 
   const openAddExpense = useCallback(() => setAdding(true), [setAdding]);
   const startImport = useCallback(
-    (file: File) => {
+    (file: File, password?: string) => {
       navigate('/import');
-      upload(file, {
-        onSuccess: (item) => navigate(`/import?id=${item.id}`),
+      upload(password ? { file, password } : { file }, {
+        onSuccess: (item) => {
+          holdFile(item.id, file);
+          navigate(`/import?id=${item.id}`);
+        },
         onError: (error) => toast(t(errorMessageKey(error))),
       });
     },

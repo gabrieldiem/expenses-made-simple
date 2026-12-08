@@ -1,11 +1,14 @@
 import { createContext, useContext } from 'react';
 
 import type { MessageKey } from './en';
-import type { Language, Vars } from './translate';
+import type { Language, NumberFormat, Vars } from './translate';
 
 export type I18n = {
   lang: Language;
   setLang: (lang: Language) => void;
+  /** How numbers and money are written; the profile's choice, es-AR until it's known. */
+  numbers: NumberFormat;
+  setNumbers: (numbers: NumberFormat) => void;
   t: (key: MessageKey, vars?: Vars) => string;
   n: (value: number) => string;
 };

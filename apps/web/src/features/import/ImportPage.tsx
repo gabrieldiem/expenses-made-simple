@@ -1,4 +1,4 @@
-import { ArrowRight, Plus, Upload } from 'lucide-react';
+import { ArrowRight, Lock, Plus, ShieldCheck, Upload } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useIsMutating } from '@tanstack/react-query';
@@ -14,7 +14,7 @@ import {
   useMemory,
   usePaymentMethods,
 } from '../../api/hooks';
-import type { ImportRow, StatementImport } from '../../api/types';
+import type { ImportHow, ImportRow, StatementImport } from '../../api/types';
 import { Button } from '../../components/Button';
 import { categoryColor } from '../../components/categoryColor';
 import { cx } from '../../components/cx';
@@ -25,6 +25,7 @@ import ui from '../../components/ui.module.css';
 import { useI18n } from '../../i18n/context';
 import type { MessageKey } from '../../i18n/en';
 import { formatDay, formatMoney } from '../../i18n/format';
+import { dropFile, heldFile } from './heldFiles';
 import styles from './Import.module.css';
 
 export function ImportPage() {
@@ -35,7 +36,21 @@ export function ImportPage() {
   return <ImportIdle uploading={uploading} />;
 }
 
-const ACCEPT = 'application/pdf,image/jpeg,image/png,image/webp,image/gif';
+const ACCEPT = [
+  'application/pdf',
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+  '.csv',
+  '.tsv',
+  '.txt',
+  '.json',
+  '.xlsx',
+  'text/csv',
+  'application/json',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+].join(',');
 
 function ImportIdle({ uploading }: { uploading: boolean }) {
   const { t } = useI18n();
@@ -63,8 +78,9 @@ function ImportIdle({ uploading }: { uploading: boolean }) {
         <div>
           <div className={styles.files} aria-hidden="true">
             <i>PDF</i>
+            <i>CSV</i>
+            <i>XLSX</i>
             <i>JPG</i>
-            <i>PNG</i>
           </div>
           <h2>{t('imp_drop_title')}</h2>
           <p>{t('imp_drop_body')}</p>
@@ -83,6 +99,10 @@ function ImportIdle({ uploading }: { uploading: boolean }) {
           </div>
           <p className={cx(styles.note, 'muted')}>
             {t('imp_limits', { mb: catalog?.max_file_mb ?? 20 })}
+          </p>
+          <p className={cx(styles.note, styles.privacy)}>
+            <ShieldCheck aria-hidden="true" size={14} />
+            {t('imp_privacy')}
           </p>
         </div>
         <input
@@ -197,12 +217,13 @@ function Reading({ item }: { item: StatementImport }) {
       <section className={ui.card} aria-label={t('imp_model_title')}>
         <div className={ui.cardHead}>
           <div>
-            <h2 className={ui.title}>{t('imp_model_title')}</h2>
-            <p className={ui.sub}>
-              {t('imp_model_sub', { model: item.reading_model || 'Claude Haiku' })}
-            </p>
+            <h2 className={ui.title}>
+              {t(item.how === 'table' ? 'imp_table_title' : 'imp_model_title')}
+            </h2>
+            <p className={ui.sub}>{t(HOW_KEYS[item.how ?? 'text'], { model: item.model })}</p>
           </div>
         </div>
+        <ReadingFacts item={item} />
         <div className={styles.markdown} aria-live="polite">
           {reading ? (
             <span>
@@ -221,16 +242,61 @@ function Reading({ item }: { item: StatementImport }) {
   );
 }
 
+const HOW_KEYS: Record<ImportHow, MessageKey> = {
+  table: 'imp_how_table',
+  text: 'imp_how_text',
+  vision: 'imp_how_vision',
+};
+
+const SKIP_KEYS: Record<string, MessageKey> = {
+  payment: 'skip_payment',
+  refund: 'skip_refund',
+  fee: 'skip_fee',
+  tax: 'skip_tax',
+  not_a_charge: 'skip_not_a_charge',
+  unknown_currency: 'skip_unknown_currency',
+  unreadable: 'skip_unreadable',
+};
+
+/** What reading cost, what was left out, and anything the person should know. */
+function ReadingFacts({ item }: { item: StatementImport }) {
+  const { t } = useI18n();
+  const skipped = Object.entries(item.skipped)
+    .map(([reason, count]) => t(SKIP_KEYS[reason] ?? 'skip_other', { count }))
+    .join(' · ');
+  const spent = item.usage.input_tokens + item.usage.output_tokens > 0;
+  return (
+    <div className={styles.facts}>
+      {spent && (
+        <span>
+          {t('imp_usage', {
+            input: item.usage.input_tokens,
+            output: item.usage.output_tokens,
+            cost: Number(item.usage.cost_usd).toFixed(4),
+          })}
+        </span>
+      )}
+      {skipped && <span>{t('imp_skipped', { list: skipped })}</span>}
+      {item.notice && (
+        <span className={styles.notice}>
+          {t('imp_notice', { reason: t(codeMessageKey(item.notice)) })}
+        </span>
+      )}
+    </div>
+  );
+}
+
 const MATCH_KEYS: Record<ImportRow['match'], MessageKey> = {
   memory: 'match_memory',
   pattern: 'match_pattern',
+  name: 'match_name',
   ai: 'match_ai',
   unknown: 'match_unknown',
   duplicate: 'match_duplicate',
 };
 
 function Rows({ item }: { item: StatementImport }) {
-  const { t, lang } = useI18n();
+  const { t, lang, numbers } = useI18n();
   const navigate = useNavigate();
   const methods = usePaymentMethods().data ?? [];
   const add = useAddImport();
@@ -243,7 +309,7 @@ function Rows({ item }: { item: StatementImport }) {
   for (const row of fresh)
     byCurrency[row.currency] = (byCurrency[row.currency] ?? 0) + row.amount_minor;
   const amounts = Object.entries(byCurrency)
-    .map(([c, v]) => formatMoney(v, c, lang))
+    .map(([c, v]) => formatMoney(v, c, numbers))
     .join(' + ');
 
   const toggle = (index: number) =>
@@ -293,14 +359,15 @@ function Rows({ item }: { item: StatementImport }) {
             <span
               className={cx(
                 ui.badge,
-                (row.match === 'memory' || row.match === 'pattern') && ui.badgeYou,
+                (row.match === 'memory' || row.match === 'pattern' || row.match === 'name') &&
+                  ui.badgeYou,
                 row.match === 'unknown' && ui.badgeReview,
               )}
             >
               {t(MATCH_KEYS[row.match], { pct: row.confidence })}
             </span>
             <span className="num" style={{ fontWeight: 550, textAlign: 'right' }}>
-              {formatMoney(row.amount_minor, row.currency, lang)}
+              {formatMoney(row.amount_minor, row.currency, numbers)}
             </span>
           </div>
         );
@@ -327,7 +394,16 @@ function Rows({ item }: { item: StatementImport }) {
             </option>
           ))}
         </select>
-        <Button onClick={() => discard.mutate(item.id, { onSuccess: () => navigate('/import') })}>
+        <Button
+          onClick={() =>
+            discard.mutate(item.id, {
+              onSuccess: () => {
+                dropFile(item.id);
+                navigate('/import');
+              },
+            })
+          }
+        >
           {t('imp_discard')}
         </Button>
         <Button
@@ -336,7 +412,12 @@ function Rows({ item }: { item: StatementImport }) {
           onClick={() =>
             add.mutate(
               { id: item.id, skip: [...skip], paymentMethodId: method || null },
-              { onSuccess: (result) => toast(t('imp_added_title', { count: result.added })) },
+              {
+                onSuccess: (result) => {
+                  dropFile(item.id);
+                  toast(t('imp_added_title', { count: result.added }));
+                },
+              },
             )
           }
         >
@@ -347,11 +428,17 @@ function Rows({ item }: { item: StatementImport }) {
   );
 }
 
+const PASSWORD_CODES = ['pdf_password_needed', 'pdf_password_wrong'];
+
 function Failed({ item }: { item: StatementImport }) {
   const { t } = useI18n();
   const navigate = useNavigate();
   const discard = useDiscardImport();
   const aiProblem = item.error_code?.startsWith('ai_');
+  const file = heldFile(item.id);
+  if (file && PASSWORD_CODES.includes(item.error_code ?? '')) {
+    return <PasswordForm item={item} file={file} />;
+  }
   return (
     <div className={ui.error} role="alert">
       <div>
@@ -362,12 +449,80 @@ function Failed({ item }: { item: StatementImport }) {
         {aiProblem && <Button onClick={() => navigate('/settings/ai')}>{t('imp_open_ai')}</Button>}
         <Button
           variant="primary"
-          onClick={() => discard.mutate(item.id, { onSuccess: () => navigate('/import') })}
+          onClick={() =>
+            discard.mutate(item.id, {
+              onSuccess: () => {
+                dropFile(item.id);
+                navigate('/import');
+              },
+            })
+          }
         >
           {t('imp_another')}
         </Button>
       </div>
     </div>
+  );
+}
+
+/** A protected PDF: ask for its password and send the same file again. The password goes with
+ * that one upload and isn't kept anywhere. */
+function PasswordForm({ item, file }: { item: StatementImport; file: File }) {
+  const { t } = useI18n();
+  const navigate = useNavigate();
+  const { startImport } = useShell();
+  const discard = useDiscardImport();
+  const [password, setPassword] = useState('');
+  const wrong = item.error_code === 'pdf_password_wrong';
+  return (
+    <form
+      className={cx(ui.card, styles.password)}
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!password) return;
+        dropFile(item.id);
+        discard.mutate(item.id);
+        startImport(file, password);
+      }}
+    >
+      <Lock aria-hidden="true" />
+      <h2 className={ui.title}>{t('imp_password_title')}</h2>
+      <p className="muted">{t('imp_password_body', { name: item.file_name })}</p>
+      <label className={ui.field} htmlFor="pdf-password">
+        {t('imp_password')}
+      </label>
+      <input
+        id="pdf-password"
+        className={ui.input}
+        type="password"
+        autoComplete="off"
+        value={password}
+        onChange={(event) => setPassword(event.target.value)}
+        aria-invalid={wrong}
+      />
+      {wrong && (
+        <p className={styles.bad} role="alert">
+          {t('err_pdf_password_wrong')}
+        </p>
+      )}
+      <div className={styles.row}>
+        <Button
+          onClick={() =>
+            discard.mutate(item.id, {
+              onSuccess: () => {
+                dropFile(item.id);
+                navigate('/import');
+              },
+            })
+          }
+        >
+          {t('cancel')}
+        </Button>
+        <Button type="submit" variant="primary" disabled={!password}>
+          {t('imp_password_open')}
+        </Button>
+      </div>
+    </form>
   );
 }
 

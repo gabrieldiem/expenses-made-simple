@@ -60,6 +60,7 @@ export function makeMe(overrides: Partial<Me> = {}): Me {
     email: 'gabi@example.com',
     display_name: 'Gabi',
     language: 'en',
+    number_format: 'es-AR',
     main_currency: 'ARS',
     city: 'Buenos Aires',
     statement_language: 'Spanish',

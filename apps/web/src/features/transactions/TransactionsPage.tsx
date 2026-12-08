@@ -26,7 +26,7 @@ export function TransactionsPage() {
 }
 
 function TransactionsView({ data }: { data: TransactionList }) {
-  const { t, lang } = useI18n();
+  const { t, lang, numbers } = useI18n();
   const [params, setParams] = useSearchParams();
   const [text, setText] = useState('');
   const category = params.get('category') ?? 'all';
@@ -41,7 +41,7 @@ function TransactionsView({ data }: { data: TransactionList }) {
     (item) =>
       (category === 'all' || item.category === category) &&
       (!query ||
-        [item.merchant.name, item.merchant.descriptor ?? '', item.note]
+        [item.merchant.name, item.descriptor ?? '', item.note]
           .join(' ')
           .toLowerCase()
           .includes(query)),
@@ -96,7 +96,7 @@ function TransactionsView({ data }: { data: TransactionList }) {
       <p className={styles.summary} aria-live="polite">
         {t('tx_count', {
           count: rows.length,
-          total: formatMoney(total, data.currency, lang),
+          total: formatMoney(total, data.currency, numbers),
           month: `${monthName(data.month, lang)} ${data.month.slice(0, 4)}`,
         })}
       </p>
@@ -124,19 +124,24 @@ function TransactionsView({ data }: { data: TransactionList }) {
 }
 
 function Row({ item, index, currency }: { item: Transaction; index: number; currency: string }) {
-  const { t, lang } = useI18n();
+  const { t, lang, numbers } = useI18n();
   const toast = useToast();
   const change = useChangeTransaction();
   const remove = useDeleteTransaction();
-  const amount = formatMoney(item.amount_minor, item.currency, lang);
-  const sub = item.merchant.descriptor ?? item.note;
+  const amount = formatMoney(item.amount_minor, item.currency, numbers);
+  const sub = item.descriptor ?? item.note;
   return (
     <div className={styles.row} role="row" style={{ ['--i' as string]: index }}>
       <span className={styles.date} role="cell">
         {formatDay(item.occurred_on, lang)}
       </span>
       <span className={styles.who} role="cell">
-        <Avatar name={item.merchant.name} category={item.category} />
+        <Avatar
+          name={item.merchant.name}
+          category={item.category}
+          merchantId={item.merchant.id}
+          look={item.merchant}
+        />
         <div>
           <b>{item.merchant.name}</b>
           {sub && <small>{sub}</small>}
@@ -172,7 +177,7 @@ function Row({ item, index, currency }: { item: Transaction; index: number; curr
       <span className={styles.amount} role="cell">
         {amount}
         {item.currency !== currency && item.value !== null && (
-          <small>≈ {formatMoney(item.value, currency, lang)}</small>
+          <small>≈ {formatMoney(item.value, currency, numbers)}</small>
         )}
       </span>
       <span role="cell">

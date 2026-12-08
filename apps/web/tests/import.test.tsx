@@ -46,7 +46,11 @@ function anImport(overrides: Partial<StatementImport>): StatementImport {
       row(2, { match: 'duplicate' }),
     ],
     added_count: 0,
-    reading_model: 'claude-haiku-5-5',
+    notice: null,
+    how: 'text',
+    model: 'Claude Haiku 5.5',
+    skipped: { payment: 1 },
+    usage: { input_tokens: 12000, output_tokens: 800, cost_usd: '0.00160000' },
     created_at: '2026-12-08T10:00:00Z',
     finished_at: '2026-12-08T10:00:20Z',
     ...overrides,
@@ -74,6 +78,9 @@ describe('import', () => {
     expect(screen.getByText('AI guess 93%')).toBeInTheDocument();
     expect(screen.getByText('Already added')).toBeInTheDocument();
     expect(screen.getByText(/\| 02\/12 \| COTO CICSA SUC 112/)).toBeInTheDocument();
+    expect(screen.getByText(/got only the text of the PDF/)).toBeInTheDocument();
+    expect(screen.getByText('Left out: payments (1)')).toBeInTheDocument();
+    expect(screen.getByText(/US\$ 0\.0016/)).toBeInTheDocument();
     expect(screen.getByLabelText('Include Coto', { selector: ':disabled' })).not.toBeChecked();
     await userEvent.click(screen.getByLabelText('Include Cursor'));
     await userEvent.selectOptions(screen.getByLabelText('Paid with'), 'p1');
@@ -128,7 +135,9 @@ describe('merchant memory', () => {
   it('confirms a guess with the name and category chosen', async () => {
     const waiting = {
       id: 'm9',
-      descriptor: 'MERPAGO*4417QR',
+      descriptors: [{ id: 'd1', descriptor: 'MERPAGO*4417QR' }],
+      emoji: null,
+      logo_version: null,
       name: 'Corner kiosk',
       category: 'unsorted',
       status: 'unknown',

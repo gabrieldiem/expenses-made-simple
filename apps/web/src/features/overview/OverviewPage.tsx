@@ -110,7 +110,7 @@ function Delta({ data }: { data: Overview }) {
 }
 
 function Hero({ data }: { data: Overview }) {
-  const { t, lang } = useI18n();
+  const { t, lang, numbers } = useI18n();
   const money = useMoney(data.currency);
   const name = monthName(data.month, lang);
   const previous = data.previous_month ? monthName(data.previous_month, lang, 'short') : '';
@@ -130,7 +130,7 @@ function Hero({ data }: { data: Overview }) {
             {data.charged_in.map((slice, i) => (
               <span key={slice.key}>
                 {i > 0 && ' + '}
-                <b>{formatMoney(slice.original ?? 0, slice.key, lang)}</b>
+                <b>{formatMoney(slice.original ?? 0, slice.key, numbers)}</b>
               </span>
             ))}
             {usd && data.charged_in.length > 1 && (
@@ -138,7 +138,7 @@ function Hero({ data }: { data: Overview }) {
                 {' '}
                 ·{' '}
                 {t('ov_rate', {
-                  rate: formatMoney(Number(usd) * 100, 'ARS', lang),
+                  rate: formatMoney(Number(usd) * 100, 'ARS', numbers),
                   month: monthName(data.month, lang, 'short'),
                 })}
               </>
@@ -177,7 +177,7 @@ function Hero({ data }: { data: Overview }) {
 }
 
 function Tiles({ data }: { data: Overview }) {
-  const { t, lang } = useI18n();
+  const { t, lang, numbers } = useI18n();
   const money = useMoney(data.currency);
   const index = data.tiles.findIndex((tile) => tile.month === data.month);
   const mark = index >= 0 ? index : data.tiles.length - 1;
@@ -196,7 +196,7 @@ function Tiles({ data }: { data: Overview }) {
       label: t('tile_purchases'),
       value: current?.purchases ?? 0,
       series: data.tiles.map((x) => x.purchases),
-      format: (v: number) => Math.round(v).toLocaleString(lang === 'es' ? 'es-AR' : 'en-US'),
+      format: (v: number) => Math.round(v).toLocaleString(numbers),
       note: deltaNote(current?.purchases, previous?.purchases, t),
     },
     {

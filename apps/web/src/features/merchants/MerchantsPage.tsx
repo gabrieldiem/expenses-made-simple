@@ -1,9 +1,9 @@
-import { Check } from 'lucide-react';
+import { Check, Pencil } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 
 import { useConfirmMerchant, useMemory } from '../../api/hooks';
 import type { Memory, Merchant } from '../../api/types';
-import { CategoryTag, TrustBadge } from '../../components/Bits';
+import { Avatar, CategoryTag, TrustBadge } from '../../components/Bits';
 import { Button } from '../../components/Button';
 import { categoryColor, categoryOrder } from '../../components/categoryColor';
 import { cx } from '../../components/cx';
@@ -12,7 +12,24 @@ import { useToast } from '../../components/toast';
 import ui from '../../components/ui.module.css';
 import { useI18n } from '../../i18n/context';
 import { categoryKey, formatMoney } from '../../i18n/format';
+import { MerchantSheet } from './MerchantSheet';
 import styles from './Merchants.module.css';
+
+/** `FARMACITY 215 · FARMACITY SUC 98 · +2`: how the bank printed it, a couple of ways. */
+export function DescriptorLine({ merchant }: { merchant: Merchant }) {
+  const { t } = useI18n();
+  const shown = merchant.descriptors.slice(0, 2);
+  const more = merchant.descriptors.length - shown.length;
+  if (shown.length === 0) return <small className={styles.descriptors}>{t('mer_typed')}</small>;
+  return (
+    <small className={styles.descriptors}>
+      {shown.map((d) => (
+        <code key={d.id}>{d.descriptor}</code>
+      ))}
+      {more > 0 && <span>{t('mer_more', { count: more })}</span>}
+    </small>
+  );
+}
 
 export function MerchantsPage() {
   const query = useMemory();
@@ -24,7 +41,10 @@ export function MerchantsPage() {
 }
 
 function MemoryView({ data }: { data: Memory }) {
-  const { t, lang } = useI18n();
+  const { t, numbers } = useI18n();
+  const [editing, setEditing] = useState<string | null>(null);
+  const all = [...data.review, ...data.known];
+  const open = all.find((m) => m.id === editing) ?? null;
   const how = [
     ['mer_how1_title', 'mer_how1_body'],
     ['mer_how2_title', 'mer_how2_body'],
@@ -75,7 +95,6 @@ function MemoryView({ data }: { data: Memory }) {
       </div>
       <div className={cx(ui.card, styles.table)} role="table" aria-label={t('mer_known_title')}>
         <div className={styles.head} role="row">
-          <span role="columnheader">{t('mer_head_descriptor')}</span>
           <span role="columnheader">{t('mer_head_means')}</span>
           <span role="columnheader">{t('tx_head_category')}</span>
           <span role="columnheader">{t('tx_head_source')}</span>
@@ -85,11 +104,19 @@ function MemoryView({ data }: { data: Memory }) {
           <span role="columnheader" className={styles.right}>
             {t('mer_head_total')}
           </span>
+          <span role="columnheader" className="sr-only">
+            {t('mer_edit')}
+          </span>
         </div>
         {data.known.map((m, i) => (
           <div key={m.id} className={styles.row} role="row" style={{ ['--i' as string]: i }}>
-            <code role="cell">{m.descriptor}</code>
-            <b role="cell">{m.name}</b>
+            <span role="cell" className={styles.who}>
+              <Avatar name={m.name} category={m.category} merchantId={m.id} look={m} />
+              <span>
+                <b>{m.name}</b>
+                <DescriptorLine merchant={m} />
+              </span>
+            </span>
             <span role="cell">
               <CategoryTag category={m.status === 'unknown' ? 'unsorted' : m.category} />
             </span>
@@ -100,11 +127,28 @@ function MemoryView({ data }: { data: Memory }) {
               {m.purchases}
             </span>
             <span role="cell" className={styles.right}>
-              {formatMoney(m.total, data.currency, lang)}
+              {formatMoney(m.total, data.currency, numbers)}
+            </span>
+            <span role="cell">
+              <button
+                type="button"
+                className={styles.edit}
+                aria-label={t('mer_edit_name', { name: m.name })}
+                onClick={() => setEditing(m.id)}
+              >
+                <Pencil aria-hidden="true" />
+              </button>
             </span>
           </div>
         ))}
       </div>
+      {open && (
+        <MerchantSheet
+          merchant={open}
+          others={all.filter((m) => m.id !== open.id)}
+          onClose={() => setEditing(null)}
+        />
+      )}
     </>
   );
 }
@@ -118,7 +162,7 @@ function ReviewCard({
   index: number;
   currency: string;
 }) {
-  const { t, lang } = useI18n();
+  const { t, numbers } = useI18n();
   const toast = useToast();
   const confirm = useConfirmMerchant();
   const [name, setName] = useState(merchant.name);
@@ -146,10 +190,10 @@ function ReviewCard({
       className={cx(ui.card, styles.review, learned && styles.learned)}
       style={{ ['--i' as string]: index }}
       onSubmit={submit}
-      aria-label={merchant.descriptor ?? merchant.name}
+      aria-label={merchant.descriptors[0]?.descriptor ?? merchant.name}
     >
       <div className={styles.top}>
-        <code className={styles.raw}>{merchant.descriptor}</code>
+        <code className={styles.raw}>{merchant.descriptors[0]?.descriptor ?? merchant.name}</code>
         <span className={styles.confidence}>
           <svg viewBox="0 0 20 20" aria-hidden="true">
             <circle cx="10" cy="10" r="7" stroke="var(--surface-3)" />
@@ -165,6 +209,16 @@ function ReviewCard({
           {t('mer_sure', { pct: merchant.confidence })}
         </span>
       </div>
+      {merchant.descriptors.length > 1 && (
+        <p className={styles.alsoAs}>
+          {t('mer_also_as', {
+            list: merchant.descriptors
+              .slice(1)
+              .map((d) => d.descriptor)
+              .join(' · '),
+          })}
+        </p>
+      )}
       <p className={styles.why}>{merchant.reason}</p>
       <label className={ui.field} htmlFor={`name-${merchant.id}`}>
         {t('mer_call_it')}
@@ -202,7 +256,7 @@ function ReviewCard({
         <span className="muted num" style={{ fontSize: 12.5 }}>
           {t('mer_purchases', {
             count: merchant.purchases,
-            total: formatMoney(merchant.total, currency, lang),
+            total: formatMoney(merchant.total, currency, numbers),
           })}
         </span>
         <Button type="submit" variant="primary" icon={Check} disabled={confirm.isPending}>

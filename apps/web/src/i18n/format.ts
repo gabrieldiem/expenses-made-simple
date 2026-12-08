@@ -1,6 +1,6 @@
 /** Money, months and days in the UI language. Money arrives as integer minor units. */
 import type { MessageKey } from './en';
-import { LOCALES, type Language } from './translate';
+import { LOCALES, type Language, type NumberFormat } from './translate';
 
 const SYMBOLS: Record<string, string> = { ARS: '$', USD: 'US$', EUR: '€', BRL: 'R$' };
 
@@ -10,25 +10,25 @@ export function currencySymbol(currency: string): string {
 
 type MoneyOptions = { cents?: boolean; compact?: boolean };
 
-/** `$ 1.234.567` / `US$ 12,50` (es) or `$ 1,234,567` / `US$ 12.50` (en). Cents only when asked
- * for, and always for dollars and euros when they have any. */
+/** `$ 1.234.567` / `US$ 12,50` (es-AR) or `$ 1,234,567` / `US$ 12.50` (en-US), whatever the UI
+ * language. Cents only when asked for, and always for dollars and euros when they have any. */
 export function formatMoney(
   minor: number,
   currency: string,
-  lang: Language,
+  numbers: NumberFormat,
   { cents, compact }: MoneyOptions = {},
 ): string {
   const major = minor / 100;
   const symbol = currencySymbol(currency);
   if (compact && Math.abs(major) >= 10_000) {
     const millions = Math.abs(major) >= 1_000_000;
-    const value = new Intl.NumberFormat(LOCALES[lang], {
+    const value = new Intl.NumberFormat(numbers, {
       maximumFractionDigits: millions ? 1 : 0,
     }).format(millions ? major / 1_000_000 : major / 1_000);
     return `${symbol} ${value} ${millions ? 'M' : 'k'}`;
   }
   const showCents = cents ?? (currency !== 'ARS' && Math.round(minor) % 100 !== 0);
-  const value = new Intl.NumberFormat(LOCALES[lang], {
+  const value = new Intl.NumberFormat(numbers, {
     minimumFractionDigits: showCents ? 2 : 0,
     maximumFractionDigits: showCents ? 2 : 0,
     useGrouping: 'always',
@@ -36,16 +36,22 @@ export function formatMoney(
   return `${symbol} ${value}`;
 }
 
-/** Parse what someone typed as an amount into minor units: `12.500`, `12.500,50`, `42.99`. */
-export function parseAmount(text: string): number {
+/** Parse what someone typed as an amount into minor units: `12.500`, `12.500,50`, `42.99`. A
+ * lone separator with one or two digits after it is the decimal one; in the profile's own
+ * decimal separator (`,` for es-AR) it is decimal whatever follows, unless it repeats. */
+export function parseAmount(text: string, numbers: NumberFormat = 'es-AR'): number {
   const cleaned = text.replace(/[^\d.,]/g, '');
   if (!cleaned) return 0;
   const dot = cleaned.lastIndexOf('.');
   const comma = cleaned.lastIndexOf(',');
+  const own = numbers === 'es-AR' ? ',' : '.';
+  const lone = (sep: string, at: number) =>
+    [1, 2].includes(cleaned.length - at - 1) ||
+    (sep === own && cleaned.indexOf(sep) === at && cleaned.length - at - 1 !== 3);
   let decimal = '';
   if (dot >= 0 && comma >= 0) decimal = dot > comma ? '.' : ',';
-  else if (comma >= 0) decimal = [1, 2].includes(cleaned.length - comma - 1) ? ',' : '';
-  else if (dot >= 0) decimal = [1, 2].includes(cleaned.length - dot - 1) ? '.' : '';
+  else if (comma >= 0) decimal = lone(',', comma) ? ',' : '';
+  else if (dot >= 0) decimal = lone('.', dot) ? '.' : '';
   const thousands = decimal === '.' ? ',' : decimal === ',' ? '.' : /[.,]/g;
   let normalized = cleaned.split(thousands).join('');
   if (decimal) normalized = normalized.replace(decimal, '.');

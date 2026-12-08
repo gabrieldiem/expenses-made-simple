@@ -23,6 +23,16 @@ const CODE_MESSAGES: Record<string, MessageKey> = {
   ai_refused: 'err_ai_refused',
   ai_request_rejected: 'err_ai_request_rejected',
   statement_unreadable: 'err_statement_unreadable',
+  ai_zdr_unconfirmed: 'err_ai_zdr_unconfirmed',
+  too_many_imports: 'err_too_many_imports',
+  pdf_password_needed: 'err_pdf_password_needed',
+  pdf_password_wrong: 'err_pdf_password_wrong',
+  file_unreadable: 'err_file_unreadable',
+  cannot_merge_into_itself: 'err_cannot_merge_into_itself',
+  image_too_large: 'err_image_too_large',
+  image_not_supported: 'err_image_not_supported',
+  invalid_emoji: 'err_invalid_emoji',
+  merchant_not_found: 'err_merchant_not_found',
   unexpected: 'err_generic',
 };
 

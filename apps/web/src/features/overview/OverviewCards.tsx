@@ -112,7 +112,7 @@ function PieCard({ month, title, sub, index, segments, center, keepEmpty, onSele
 }
 
 export function PieCards({ data }: CardProps) {
-  const { t, lang } = useI18n();
+  const { t, lang, numbers } = useI18n();
   const money = useMoney(data.currency);
   const navigate = useNavigate();
   const totalLabel = money.compact(data.total);
@@ -152,7 +152,7 @@ export function PieCards({ data }: CardProps) {
           label: s.key,
           color: currencyColors[s.key] ?? 'var(--c0)',
           value: s.value,
-          display: formatMoney(s.original ?? 0, s.key, lang),
+          display: formatMoney(s.original ?? 0, s.key, numbers),
         }))}
       />
       <PieCard
@@ -431,7 +431,7 @@ export function WeekdaysCard({ data }: CardProps) {
 }
 
 export function RecurringCard({ data }: CardProps) {
-  const { t, lang } = useI18n();
+  const { t, lang, numbers } = useI18n();
   const money = useMoney(data.currency);
   const total = data.recurring.reduce((sum, r) => sum + (r.value ?? 0), 0);
   return (
@@ -457,7 +457,7 @@ export function RecurringCard({ data }: CardProps) {
               r.currency !== data.currency && r.value !== null ? ` · ≈ ${money.full(r.value)}` : '';
             return (
               <div key={r.merchant_id} className={styles.recRow} style={{ ['--i' as string]: i }}>
-                <Avatar name={r.name} category={r.category} />
+                <Avatar name={r.name} category={r.category} merchantId={r.merchant_id} look={r} />
                 <div>
                   <b style={{ fontWeight: 550 }}>{r.name}</b>
                   <small>
@@ -472,7 +472,7 @@ export function RecurringCard({ data }: CardProps) {
                   })}
                 </span>
                 <span className={styles.recAmount}>
-                  {formatMoney(r.amount_minor, r.currency, lang)}
+                  {formatMoney(r.amount_minor, r.currency, numbers)}
                 </span>
               </div>
             );

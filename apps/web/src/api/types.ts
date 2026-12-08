@@ -3,6 +3,7 @@
 export type Language = 'en' | 'es';
 export type Trust = 'you' | 'ai' | 'review';
 export type RateKind = 'official' | 'mep' | 'card' | 'own';
+export type NumberFormat = 'es-AR' | 'en-US';
 
 export type Me = {
   id: string;
@@ -15,6 +16,7 @@ export type Me = {
   banks: string;
   about: string;
   rate_kind: RateKind;
+  number_format: NumberFormat;
 };
 
 export type MeUpdate = Partial<Omit<Me, 'id' | 'email'>>;
@@ -23,13 +25,21 @@ export type AuthOptions = { google: boolean; dev_login: boolean };
 export type DevLoginBody = { email: string; language?: Language; display_name?: string };
 
 export type Category = { id: string; color: number };
-export type AiModel = { id: string; label: string; tier: 'fast' | 'balanced' | 'capable' };
+export type Pricing = {
+  input_per_mtok: string;
+  output_per_mtok: string;
+  long_context_tokens: number;
+  long_input_per_mtok: string;
+  long_output_per_mtok: string;
+};
+export type AiModel = { id: string; label: string; prices: Pricing };
 export type AiProvider = {
   id: string;
   name: string;
   key_hint: string;
-  models: AiModel[];
+  model: AiModel;
   server_key: boolean;
+  server_key_has_zdr: boolean;
 };
 export type Catalog = {
   categories: Category[];
@@ -37,15 +47,18 @@ export type Catalog = {
   currencies: string[];
   providers: AiProvider[];
   max_file_mb: number;
+  require_zdr: boolean;
 };
 
 export type PaymentMethod = { id: string; name: string; kind: 'card' | 'account' | 'cash' };
 export type Rate = { month: string; currency: string; per_usd: string };
 
-export type MerchantRef = {
+/** Who a merchant looks like: a logo (served at /api/merchants/{id}/logo?v=), an emoji, or
+ * neither (the first letter). */
+export type MerchantLook = { emoji: string | null; logo_version: number | null };
+export type MerchantRef = MerchantLook & {
   id: string;
   name: string;
-  descriptor: string | null;
   status: string;
   confidence: number;
 };
@@ -56,6 +69,7 @@ export type Transaction = {
   currency: string;
   value: number | null;
   merchant: MerchantRef;
+  descriptor: string | null;
   category: string;
   trust: Trust;
   payment_method_id: string | null;
@@ -79,9 +93,10 @@ export type NewTransaction = {
   note?: string;
 };
 
-export type Merchant = {
+export type Descriptor = { id: string; descriptor: string };
+export type Merchant = MerchantLook & {
   id: string;
-  descriptor: string | null;
+  descriptors: Descriptor[];
   name: string;
   category: string;
   status: 'confirmed' | 'guessed' | 'unknown';
@@ -95,7 +110,9 @@ export type Merchant = {
 export type Memory = { currency: string; ask_below: number; review: Merchant[]; known: Merchant[] };
 
 export type ImportStatus = 'reading' | 'matching' | 'ready' | 'added' | 'failed';
-export type ImportMatch = 'memory' | 'pattern' | 'ai' | 'unknown' | 'duplicate';
+export type ImportMatch = 'memory' | 'pattern' | 'name' | 'ai' | 'unknown' | 'duplicate';
+export type ImportHow = 'table' | 'text' | 'vision';
+export type TokenUsage = { input_tokens: number; output_tokens: number; cost_usd: string };
 export type ImportRow = {
   index: number;
   occurred_on: string;
@@ -116,10 +133,14 @@ export type StatementImport = {
   size_bytes: number;
   status: ImportStatus;
   error_code: string | null;
+  notice: string | null;
+  how: ImportHow | null;
+  model: string;
   markdown: string;
   rows: ImportRow[];
+  skipped: Record<string, number>;
   added_count: number;
-  reading_model: string;
+  usage: TokenUsage;
   created_at: string;
   finished_at: string | null;
 };
@@ -134,17 +155,31 @@ export type ImportSummary = {
 
 export type AiSettings = {
   provider: string;
-  reading_model: string;
-  merchant_model: string;
+  model: string;
   ask_below: number;
   key_source: 'yours' | 'server' | 'none';
   key_hint: string | null;
   key_unreadable: boolean;
+  zdr_confirmed: boolean;
+  zdr_required: boolean;
+  zdr_ok: boolean;
 };
-export type AiChoices = Pick<
-  AiSettings,
-  'provider' | 'reading_model' | 'merchant_model' | 'ask_below'
->;
+export type AiChoices = { ask_below?: number; zdr_confirmed?: boolean };
+export type UsageTotals = TokenUsage & { calls: number };
+export type AiUsage = {
+  model: string;
+  model_label: string;
+  input_per_mtok: string;
+  output_per_mtok: string;
+  this_month: UsageTotals;
+  all_time: UsageTotals;
+  by_job: Record<string, UsageTotals>;
+  by_key: Record<string, UsageTotals>;
+  months: { month: string; totals: UsageTotals }[];
+  main_currency: string;
+  this_month_main: number | null;
+  all_time_main: number | null;
+};
 export type PromptKind = 'reading' | 'merchant';
 export type Prompt = {
   kind: PromptKind;
@@ -197,16 +232,16 @@ export type Overview = {
     by_category: Record<string, number>;
   }[];
   days: { day: string; value: number; count: number }[];
-  top_merchants: {
+  top_merchants: (MerchantLook & {
     merchant_id: string;
     name: string;
     category: string;
     value: number;
     count: number;
-  }[];
+  })[];
   others: number;
   weekdays: { weekday: number; average: number; days: number }[];
-  recurring: {
+  recurring: (MerchantLook & {
     merchant_id: string;
     name: string;
     category: string;
@@ -215,6 +250,6 @@ export type Overview = {
     currency: string;
     value: number | null;
     next_on: string;
-  }[];
+  })[];
   insights: Insight[];
 };

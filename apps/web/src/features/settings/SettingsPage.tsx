@@ -1,4 +1,4 @@
-import { Download, LogOut, Moon, Sun, Trash2 } from 'lucide-react';
+import { Download, LogOut, Moon, ShieldCheck, Sparkles, Sun, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router';
 
@@ -8,6 +8,7 @@ import {
   useAddPaymentMethod,
   useAddRule,
   useAiSettings,
+  useAiUsage,
   useCatalog,
   useCheckAi,
   useChooseAi,
@@ -25,7 +26,15 @@ import {
   useSaveAiKey,
   useUpdateMe,
 } from '../../api/hooks';
-import type { AiSettings, Catalog, Me, MeUpdate, PromptKind, RateKind } from '../../api/types';
+import type {
+  AiSettings,
+  Catalog,
+  Me,
+  MeUpdate,
+  PromptKind,
+  RateKind,
+  UsageTotals,
+} from '../../api/types';
 import { Button } from '../../components/Button';
 import { cx } from '../../components/cx';
 import { LoadingBlock } from '../../components/QueryState';
@@ -35,8 +44,8 @@ import { useToast } from '../../components/toast';
 import ui from '../../components/ui.module.css';
 import { useI18n } from '../../i18n/context';
 import type { MessageKey } from '../../i18n/en';
-import { monthName, todayIso } from '../../i18n/format';
-import type { Language } from '../../i18n/translate';
+import { formatMoney, monthName, todayIso } from '../../i18n/format';
+import type { Language, NumberFormat } from '../../i18n/translate';
 import { useChangeLanguage } from '../useProfileLanguage';
 import styles from './Settings.module.css';
 
@@ -65,6 +74,7 @@ export function SettingsPage() {
           <ProfileCard me={me} />
           <MoneyCard me={me} catalog={catalog} />
           <AiCard ai={ai} catalog={catalog} />
+          <UsageCard />
           <RulesCard />
           <CardsCard />
           <DataCard me={me} />
@@ -203,7 +213,7 @@ function lastMonths(count: number): string[] {
 }
 
 function MoneyCard({ me, catalog }: { me: Me; catalog: Catalog }) {
-  const { t, lang } = useI18n();
+  const { t, lang, setNumbers } = useI18n();
   const update = useUpdateMe();
   const rates = useRates().data ?? [];
   const putRate = usePutRate();
@@ -228,6 +238,20 @@ function MoneyCard({ me, catalog }: { me: Me; catalog: Catalog }) {
         options={catalog.currencies.map((c) => ({ value: c, label: c }))}
       />
       <p className={styles.help}>{t('set_main_currency_help')}</p>
+      <span className={ui.field}>{t('set_numbers')}</span>
+      <Segmented<NumberFormat>
+        label={t('set_numbers')}
+        value={me.number_format}
+        onChange={(value) => {
+          setNumbers(value);
+          update.mutate({ number_format: value });
+        }}
+        options={[
+          { value: 'es-AR', label: '1.234,50' },
+          { value: 'en-US', label: '1,234.50' },
+        ]}
+      />
+      <p className={styles.help}>{t('set_numbers_help')}</p>
       <label className={ui.field} htmlFor="rate-kind">
         {t('set_rate_kind')}
       </label>
@@ -281,14 +305,10 @@ function MoneyCard({ me, catalog }: { me: Me; catalog: Catalog }) {
   );
 }
 
-const TIER_NOTES: Record<string, MessageKey> = {
-  fast: 'tier_fast',
-  balanced: 'tier_balanced',
-  capable: 'tier_capable',
-};
+const ZDR_DOCS = 'https://platform.claude.com/docs/en/manage-claude/api-and-data-retention';
 
 function AiCard({ ai, catalog }: { ai: AiSettings; catalog: Catalog }) {
-  const { t } = useI18n();
+  const { t, numbers } = useI18n();
   const choose = useChooseAi();
   const saveKey = useSaveAiKey();
   const forget = useForgetAiKey();
@@ -298,14 +318,6 @@ function AiCard({ ai, catalog }: { ai: AiSettings; catalog: Catalog }) {
   const [ask, setAsk] = useState(ai.ask_below);
   const provider = catalog.providers.find((p) => p.id === ai.provider) ?? catalog.providers[0];
   if (!provider) return null;
-  const update = (changes: Partial<AiSettings>) =>
-    choose.mutate({
-      provider: ai.provider,
-      reading_model: ai.reading_model,
-      merchant_model: ai.merchant_model,
-      ask_below: ai.ask_below,
-      ...changes,
-    });
   const keyStatus: MessageKey = ai.key_unreadable
     ? 'key_unreadable'
     : ai.key_source === 'yours'
@@ -313,19 +325,22 @@ function AiCard({ ai, catalog }: { ai: AiSettings; catalog: Catalog }) {
       : ai.key_source === 'server'
         ? 'key_server'
         : 'key_none';
-  const jobs: { id: 'reading_model' | 'merchant_model'; title: MessageKey; body: MessageKey }[] = [
-    { id: 'reading_model', title: 'job_reading', body: 'job_reading_body' },
-    { id: 'merchant_model', title: 'job_merchant', body: 'job_merchant_body' },
-  ];
   return (
     <Section id="ai" title="set_ai" sub="set_ai_sub" index={2}>
-      <span className={ui.field}>{t('set_provider')}</span>
-      <Segmented
-        label={t('set_provider')}
-        value={ai.provider}
-        onChange={(id) => update({ provider: id })}
-        options={catalog.providers.map((p) => ({ value: p.id, label: p.name }))}
-      />
+      <div className={styles.model}>
+        <Sparkles aria-hidden="true" />
+        <div>
+          <b>{provider.model.label}</b>
+          <span className={styles.only}>{t('ai_model_only')}</span>
+          <p>{t('ai_model_note')}</p>
+          <p className={styles.help}>
+            {t('ai_price', {
+              input: usdAmount(provider.model.prices.input_per_mtok, numbers),
+              output: usdAmount(provider.model.prices.output_per_mtok, numbers),
+            })}
+          </p>
+        </div>
+      </div>
       <label className={ui.field} htmlFor="ai-key">
         {t('set_key')}
       </label>
@@ -388,22 +403,7 @@ function AiCard({ ai, catalog }: { ai: AiSettings; catalog: Catalog }) {
                 : ''}
         </span>
       </div>
-      {jobs.map((job) => {
-        const model = provider.models.find((m) => m.id === ai[job.id]);
-        return (
-          <div key={job.id} className={styles.task}>
-            <b>{t(job.title)}</b>
-            <p>{t(job.body)}</p>
-            <Segmented
-              label={t(job.title)}
-              value={ai[job.id]}
-              onChange={(id) => update({ [job.id]: id })}
-              options={provider.models.map((m) => ({ value: m.id, label: m.label }))}
-            />
-            {model && <p className={styles.help}>{t(TIER_NOTES[model.tier] ?? 'tier_fast')}</p>}
-          </div>
-        );
-      })}
+      <ZdrBlock ai={ai} onConfirm={(value) => choose.mutate({ zdr_confirmed: value })} />
       <div className={styles.task}>
         <b>{t('set_ask')}</b>
         <p>{t('set_ask_body')}</p>
@@ -416,14 +416,149 @@ function AiCard({ ai, catalog }: { ai: AiSettings; catalog: Catalog }) {
             value={ask}
             aria-label={t('set_ask')}
             onChange={(event) => setAsk(Number(event.target.value))}
-            onPointerUp={() => ask !== ai.ask_below && update({ ask_below: ask })}
-            onKeyUp={() => ask !== ai.ask_below && update({ ask_below: ask })}
+            onPointerUp={() => ask !== ai.ask_below && choose.mutate({ ask_below: ask })}
+            onKeyUp={() => ask !== ai.ask_below && choose.mutate({ ask_below: ask })}
           />
           <b className="num" style={{ minWidth: 80, textAlign: 'right' }}>
             {t('set_ask_value', { pct: ask })}
           </b>
         </div>
       </div>
+      <div className={styles.task}>
+        <b>
+          <ShieldCheck aria-hidden="true" className={styles.inlineIcon} />
+          {t('privacy_title')}
+        </b>
+        <p>{t('privacy_body')}</p>
+      </div>
+    </Section>
+  );
+}
+
+/** Zero Data Retention: required before any statement goes to the model. Your own key needs
+ * your confirmation; the server's key needs the operator's (ANTHROPIC_KEY_HAS_ZDR). */
+function ZdrBlock({ ai, onConfirm }: { ai: AiSettings; onConfirm: (value: boolean) => void }) {
+  const { t } = useI18n();
+  const status: MessageKey = !ai.zdr_required
+    ? 'zdr_not_required'
+    : ai.key_source === 'server'
+      ? ai.zdr_ok
+        ? 'zdr_server_ok'
+        : 'zdr_server_missing'
+      : ai.zdr_ok
+        ? 'zdr_ok'
+        : 'zdr_missing';
+  return (
+    <div className={cx(styles.task, styles.zdr)}>
+      <b>{t('zdr_title')}</b>
+      <p>{t('zdr_body')}</p>
+      {ai.zdr_required && ai.key_source === 'yours' && (
+        <label className={styles.check}>
+          <input
+            type="checkbox"
+            checked={ai.zdr_confirmed}
+            onChange={(event) => onConfirm(event.target.checked)}
+          />
+          <span>{t('zdr_confirm')}</span>
+        </label>
+      )}
+      <p
+        className={cx(styles.status, ai.zdr_ok ? styles.ok : styles.bad)}
+        role="status"
+        data-testid="zdr-status"
+      >
+        {t(status)}
+      </p>
+      <a className={styles.link} href={ZDR_DOCS} target="_blank" rel="noreferrer">
+        {t('zdr_link')}
+      </a>
+    </div>
+  );
+}
+
+/** `0.00420000` → `0,0042`: tiny dollar amounts keep up to four decimals so they don't read
+ * as 0. */
+function usdAmount(text: string, numbers: NumberFormat): string {
+  return new Intl.NumberFormat(numbers, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 4,
+  }).format(Number(text));
+}
+
+const formatUsd = (text: string, numbers: NumberFormat) => `US$ ${usdAmount(text, numbers)}`;
+
+function UsageCard() {
+  const { t, n, lang, numbers } = useI18n();
+  const usage = useAiUsage().data;
+  if (!usage) return null;
+  const totals = (label: MessageKey, u: UsageTotals, main: number | null) => (
+    <div className={styles.usageTile}>
+      <span>{t(label)}</span>
+      <b className="num">{formatUsd(u.cost_usd, numbers)}</b>
+      {main !== null && (
+        <small>
+          {t('usage_main', {
+            amount: formatMoney(main, usage.main_currency, numbers, { cents: true }),
+          })}
+        </small>
+      )}
+      <small>{t('usage_tokens', { input: u.input_tokens, output: u.output_tokens })}</small>
+      <small>{t('usage_calls', { count: u.calls })}</small>
+    </div>
+  );
+  const busiest = Math.max(...usage.months.map((m) => Number(m.totals.cost_usd)), 0);
+  return (
+    <Section id="usage" title="set_usage" sub="set_usage_sub" index={3}>
+      {usage.all_time.calls === 0 ? (
+        <p className="muted" style={{ marginTop: 10 }}>
+          {t('usage_empty')}
+        </p>
+      ) : (
+        <>
+          <div className={styles.usageTiles}>
+            {totals('usage_this_month', usage.this_month, usage.this_month_main)}
+            {totals('usage_all_time', usage.all_time, usage.all_time_main)}
+          </div>
+          <span className={ui.field}>{t('usage_by_job')}</span>
+          {(['reading', 'merchants'] as const).map((job) => {
+            const u = usage.by_job[job];
+            if (!u) return null;
+            return (
+              <div key={job} className={styles.rule}>
+                <span>{t(job === 'reading' ? 'usage_job_reading' : 'usage_job_merchants')}</span>
+                <span className="num muted">
+                  {n(u.input_tokens + u.output_tokens)} tok · {formatUsd(u.cost_usd, numbers)}
+                </span>
+              </div>
+            );
+          })}
+          <span className={ui.field}>{t('usage_months')}</span>
+          <table className={styles.usageMonths}>
+            <tbody>
+              {usage.months.map((m) => {
+                const cost = Number(m.totals.cost_usd);
+                return (
+                  <tr key={m.month}>
+                    <th scope="row">{monthName(m.month, lang, 'short')}</th>
+                    <td aria-hidden="true">
+                      <i style={{ width: busiest ? `${(cost / busiest) * 100}%` : 0 }} />
+                    </td>
+                    <td className="num">{n(m.totals.input_tokens + m.totals.output_tokens)}</td>
+                    <td className="num">{formatUsd(m.totals.cost_usd, numbers)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </>
+      )}
+      <p className={styles.help}>
+        {t('usage_note', {
+          model: usage.model_label,
+          input: usdAmount(usage.input_per_mtok, numbers),
+          output: usdAmount(usage.output_per_mtok, numbers),
+        })}
+      </p>
     </Section>
   );
 }
@@ -435,7 +570,7 @@ function RulesCard() {
   const remove = useRemoveRule();
   const [text, setText] = useState('');
   return (
-    <Section id="rules" title="set_rules" sub="set_rules_sub" index={3}>
+    <Section id="rules" title="set_rules" sub="set_rules_sub" index={4}>
       <div style={{ marginTop: 10 }}>
         {rules.length === 0 && <p className="muted">{t('set_rules_empty')}</p>}
         {rules.map((rule) => (
@@ -488,7 +623,7 @@ function CardsCard() {
   const [name, setName] = useState('');
   const [kind, setKind] = useState<'card' | 'account' | 'cash'>('card');
   return (
-    <Section id="cards" title="set_cards" sub="set_cards_sub" index={4}>
+    <Section id="cards" title="set_cards" sub="set_cards_sub" index={5}>
       <div style={{ marginTop: 10 }}>
         {methods.map((m) => (
           <div key={m.id} className={styles.rule}>
@@ -553,7 +688,7 @@ function DataCard({ me }: { me: Me }) {
   const remove = useDeleteMe();
   const [confirm, setConfirm] = useState('');
   return (
-    <Section id="data" title="set_data" sub="set_data_sub" index={5}>
+    <Section id="data" title="set_data" sub="set_data_sub" index={6}>
       <div className={styles.row} style={{ marginTop: 10 }}>
         <a className={ui.button} href={exportUrl('json')} download>
           <Download aria-hidden="true" />

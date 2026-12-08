@@ -1,23 +1,40 @@
 /** Small pieces shown next to merchants and purchases. */
 import { Check, HelpCircle, PenLine, Sparkles } from 'lucide-react';
 
-import type { Trust } from '../api/types';
+import { logoUrl } from '../api/hooks';
+import type { MerchantLook, Trust } from '../api/types';
 import { useI18n } from '../i18n/context';
 import { categoryKey } from '../i18n/format';
 import { cx } from './cx';
 import ui from './ui.module.css';
 import { categoryColor } from './categoryColor';
 
-/** A colored initial: the category's color, the merchant's first letter. */
-export function Avatar({ name, category }: { name: string; category: string }) {
+type AvatarProps = {
+  name: string;
+  category: string;
+  /** The merchant, when known: its logo wins, then its emoji, then the first letter. */
+  merchantId?: string;
+  look?: MerchantLook;
+  size?: 'normal' | 'large';
+};
+
+/** A merchant's face: its logo, its emoji, or its first letter, on the category's color. */
+export function Avatar({ name, category, merchantId, look, size = 'normal' }: AvatarProps) {
   const letter = (name.match(/[\p{L}\p{N}]/u)?.[0] ?? '?').toUpperCase();
+  const logo = merchantId && look?.logo_version ? logoUrl(merchantId, look.logo_version) : null;
   return (
     <span
-      className={ui.avatar}
+      className={cx(ui.avatar, size === 'large' && ui.avatarLarge, logo && ui.avatarLogo)}
       style={{ ['--cc' as string]: categoryColor(category) }}
       aria-hidden="true"
     >
-      {letter}
+      {logo ? (
+        <img src={logo} alt="" loading="lazy" decoding="async" />
+      ) : look?.emoji ? (
+        <span className={ui.avatarEmoji}>{look.emoji}</span>
+      ) : (
+        letter
+      )}
     </span>
   );
 }

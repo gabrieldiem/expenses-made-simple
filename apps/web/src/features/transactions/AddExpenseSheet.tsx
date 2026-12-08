@@ -18,11 +18,12 @@ import { useToast } from '../../components/toast';
 import ui from '../../components/ui.module.css';
 import { useI18n } from '../../i18n/context';
 import { categoryKey, currencySymbol, formatMoney, parseAmount, todayIso } from '../../i18n/format';
+import type { NumberFormat } from '../../i18n/translate';
 import styles from './Transactions.module.css';
 
 /** Type in one purchase: amount and currency first, then where, what and how it was paid. */
 export function AddExpenseSheet({ onClose }: { onClose: () => void }) {
-  const { t, lang } = useI18n();
+  const { t, numbers } = useI18n();
   const toast = useToast();
   const me = useMe().data;
   const catalog = useCatalog().data;
@@ -41,8 +42,8 @@ export function AddExpenseSheet({ onClose }: { onClose: () => void }) {
   const [attempt, setAttempt] = useState(0);
 
   const names = useMemo(() => [...new Set((known?.known ?? []).map((m) => m.name))], [known]);
-  const minor = parseAmount(amount);
-  const hint = conversionHint(minor, currency, day, rates, lang, t);
+  const minor = parseAmount(amount, numbers);
+  const hint = conversionHint(minor, currency, day, rates, numbers, t);
 
   const pickName = (value: string) => {
     setName(value);
@@ -68,7 +69,9 @@ export function AddExpenseSheet({ onClose }: { onClose: () => void }) {
       },
       {
         onSuccess: () => {
-          toast(t('add_done', { amount: formatMoney(minor, currency, lang), name: name.trim() }));
+          toast(
+            t('add_done', { amount: formatMoney(minor, currency, numbers), name: name.trim() }),
+          );
           onClose();
         },
       },
@@ -206,7 +209,7 @@ function conversionHint(
   currency: string,
   day: string,
   rates: RateRow[],
-  lang: 'en' | 'es',
+  numbers: NumberFormat,
   t: (key: 'add_conversion', vars: Record<string, string>) => string,
 ): string {
   if (!minor || !['ARS', 'USD'].includes(currency)) return '';
@@ -218,7 +221,7 @@ function conversionHint(
   const target = currency === 'ARS' ? 'USD' : 'ARS';
   const converted = currency === 'ARS' ? minor / rate : minor * rate;
   return t('add_conversion', {
-    amount: formatMoney(Math.round(converted), target, lang),
-    rate: formatMoney(Math.round(rate * 100), 'ARS', lang),
+    amount: formatMoney(Math.round(converted), target, numbers),
+    rate: formatMoney(Math.round(rate * 100), 'ARS', numbers),
   });
 }
