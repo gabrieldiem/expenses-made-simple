@@ -1,0 +1,39 @@
+.page {
+  padding: 40px 20px 60px;
+}
+
+.article {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  max-width: 680px;
+  margin: 0 auto;
+  line-height: 1.55;
+}
+
+.article h1 {
+  font-size: 28px;
+  letter-spacing: -0.02em;
+}
+
+.article h2 {
+  font-size: 17px;
+}
+
+.article section {
+  display: grid;
+  gap: 6px;
+}
+
+.updated {
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.back {
+  display: inline-block;
+  min-height: 44px;
+  padding: 12px 0;
+  color: var(--accent);
+  font-weight: 600;
+}

@@ -500,6 +500,94 @@ export const en = {
   err_ai_retention_not_none:
     'Bedrock says this model would keep what’s sent (its data retention isn’t “none”), so nothing was sent. Set it to “No data retention” in the AWS account and try again.',
   err_load: 'Couldn’t load this.',
+  legal_notice: 'By signing in you accept the',
+  legal_terms: 'Terms of service',
+  legal_and: 'and the',
+  legal_privacy: 'Privacy policy',
+  legal_updated: 'Last updated: 8 December 2026',
+  legal_contact_fallback: 'whoever runs this copy of Expenses made simple',
+  legal_back: 'Back to Expenses made simple',
+  privacy_intro:
+    'Expenses made simple is a personal expense tracker. This page says what it keeps about you, what it sends to an AI model to read your card statements, and how to take everything with you or delete it.',
+  privacy_google_h: 'Google user data we access',
+  privacy_google:
+    'When you sign in with Google, the app asks only for your basic profile and email (the openid, email and profile permissions). From that we keep your name, your email address and your Google account ID. We don’t keep your Google profile picture, we never see your Google password, and we have no access to your Gmail, Drive, Contacts, Calendar or anything else in your Google account.',
+  privacy_collect_h: 'What we keep',
+  privacy_collect:
+    'What you put in: your purchases (date, description, amount, currency, category, merchant and card), the merchants and card descriptors you confirm, the rules you write for the AI, your cards and accounts, exchange rates, and your profile: currencies, language, number format and, if you fill them in, where you live, your banks and a few words about how you spend. If you save your own AI key, we keep it encrypted and only ever show its last four characters. For each AI request we record the model, how many tokens it used and what it cost, never what was sent or answered.',
+  privacy_statements_h: 'Card statements',
+  privacy_statements:
+    'A statement you upload is read in the server’s memory. It’s never written to disk or to the database, and it’s dropped as soon as it has been read. The list of charges the AI copies from it waits in memory until you add the purchases or discard them, for at most an hour, and then it’s gone. Only the purchases you add are kept. Server logs never contain a file, what the AI was sent, what it answered, or an API key.',
+  privacy_ai_h: 'The AI, and who runs it',
+  privacy_ai:
+    'To read a statement and guess what each merchant is, the app sends an AI model the statement’s text (or, for a scanned one, its page images), the card descriptors, your profile and your rules. Unless you bring your own key, that model runs on Amazon Bedrock in the United States, set to keep nothing: Amazon doesn’t store what’s sent to the model or what it answers. The app asks Amazon for that setting before it sends anything, and sends nothing if it isn’t on. If you save your own key for another provider, requests made with it fall under your own agreement with that provider, and statements are only sent once you confirm it keeps nothing. Settings shows every prompt word for word. Nothing you enter is used to train AI models.',
+  privacy_use_h: 'How we use it',
+  privacy_use:
+    'Only to run the app for you: to show your spending, convert between currencies, spot recurring charges, and recognize merchants. We don’t sell your data, use it for advertising, or use it to judge credit-worthiness.',
+  privacy_who_h: 'Who else sees it',
+  privacy_who:
+    'No one else who uses the app. The app runs on servers rented from Amazon Web Services in São Paulo, Brazil, and the AI provider above processes what it’s sent, as described. Apart from that, we share data only when the law requires it.',
+  privacy_protect_h: 'How we protect your data',
+  privacy_protect:
+    'All traffic is encrypted with HTTPS. The database isn’t reachable from the internet: only the app’s own server can connect to it. The cookie that keeps you signed in can’t be read by scripts and is only sent over HTTPS, and the server stores only a keyed hash of it. AI keys you save are encrypted, and only the emails the server allows can create an account. Still, no system is perfectly secure: we can’t guarantee that your data will never be lost, leaked or accessed without permission.',
+  privacy_keep_h: 'How long we keep it, and how to delete it',
+  privacy_keep:
+    'We keep your data until you delete it. In You & settings → Your data, Delete my account removes your purchases, merchants, rules, settings, saved keys and Google data from our database straight away. You can also ask us to do it by writing to {email}. Recovery copies of the database are deleted within 15 days, and server logs are overwritten as they fill. Sessions expire after 30 days.',
+  privacy_limited_h: 'Limited Use',
+  privacy_limited:
+    'Expenses made simple’s use and transfer of information received from Google APIs adheres to the Google API Services User Data Policy (https://developers.google.com/terms/api-services-user-data-policy), including the Limited Use requirements. We use Google user data only to provide the features described here. We don’t use it or transfer it for advertising, we don’t sell it, we don’t use it to determine credit-worthiness, and we don’t use it to develop, improve or train AI or machine learning models.',
+  privacy_cookies_h: 'Cookies and browser storage',
+  privacy_cookies:
+    'We use one cookie to keep you signed in for up to 30 days and a second one for up to 10 minutes while you sign in. Your browser also stores your theme, language and number format. Nothing is used for tracking or advertising.',
+  privacy_rights_h: 'Your choices',
+  privacy_rights:
+    'You can edit or delete any purchase, merchant or rule in the app, and download everything from You & settings → Your data: all of it as JSON, or your purchases as CSV. To correct anything else, write to {email}.',
+  privacy_kids_h: 'Children',
+  privacy_kids: 'Expenses made simple isn’t meant for anyone under 18.',
+  privacy_changes_h: 'Changes and contact',
+  privacy_changes:
+    'If we change how we use your data, we’ll update this page and the date above before the change applies. Questions? Write to {email}.',
+  terms_intro:
+    'These terms cover your use of Expenses made simple, a free tool for tracking your own spending.',
+  terms_accept_h: 'Agreeing to these terms',
+  terms_accept:
+    'By signing in or using Expenses made simple you agree to these terms and to the privacy policy. If you don’t agree, don’t use it.',
+  terms_service_h: 'What it is',
+  terms_service:
+    'A tool to record and chart your own spending. It’s free, it’s run by one person, only invited accounts can sign up, and it may change or stop at any time.',
+  terms_ai_h: 'The AI makes mistakes',
+  terms_ai:
+    'Statements are read and merchants are recognized by an AI model, which can miss charges, copy an amount or a date wrong, or pick the wrong category. You review every line before it’s added, and the totals are only as right as what you added. Check anything important against your bank or card statement.',
+  terms_advice_h: 'Not financial advice',
+  terms_advice:
+    'Charts, totals, conversions and insights are for your information only. They aren’t financial, tax, accounting or legal advice. Exchange rates may be out of date or differ from what your bank charged.',
+  terms_account_h: 'Your account',
+  terms_account:
+    'You sign in with your Google account and are responsible for what’s done with it. Upload only statements and data that are yours, or that you’re allowed to use.',
+  terms_keys_h: 'Your own AI key',
+  terms_keys:
+    'If you save a key for an AI provider, the requests made with it are billed to you by that provider, under its terms. The costs the app shows are estimates.',
+  terms_yours_h: 'Your data is yours',
+  terms_yours:
+    'You keep every right to what you put in. You let us store and process it only to run the app for you, as the privacy policy describes.',
+  terms_fair_h: 'Fair use',
+  terms_fair:
+    'Don’t try to break, overload or get around the app’s limits, reach anyone else’s data, or use it for anything unlawful.',
+  terms_warranty_h: 'No warranty',
+  terms_warranty:
+    'Expenses made simple is provided “as is” and “as available”, with all faults and without any warranty of any kind, express or implied, including any warranty of merchantability, fitness for a particular purpose, accuracy, availability, security or non-infringement. We don’t promise that it will work, be free of errors, keep your data, or calculate anything correctly. You use it at your own risk.',
+  terms_liability_h: 'Limitation of liability',
+  terms_liability:
+    'To the fullest extent permitted by law, we are not liable for any loss of money, data, income or opportunity, or any other damage, whether direct, indirect, incidental, special, consequential or punitive, that comes from or is connected to Expenses made simple, your use or inability to use it, or anything you did because of something you saw in it, however it was caused and even if we were told it could happen. Where liability can’t be excluded, our total liability to you is limited to what you paid us to use it, which is nothing.',
+  terms_law_h: 'If the law says otherwise',
+  terms_law:
+    'Some places don’t allow certain warranties or liabilities to be excluded or limited, so some of the above may not apply to you; in that case it applies to the fullest extent the law allows, and nothing in these terms limits a right the law says can’t be limited. If any part of these terms can’t be enforced, the rest still applies. These terms and the privacy policy are the whole agreement between you and us about Expenses made simple.',
+  terms_end_h: 'Ending',
+  terms_end:
+    'You can stop using Expenses made simple and delete your account at any time from You & settings → Your data. We can suspend or remove an account, or stop running the app, at any time. The sections on advice, warranty and liability keep applying after your account is gone.',
+  terms_changes_h: 'Changes and contact',
+  terms_changes:
+    'If these terms change, we’ll update this page and the date above. Questions? Write to {email}.',
 } as const;
 
 export type MessageKey = keyof typeof en;

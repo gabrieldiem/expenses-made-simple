@@ -35,6 +35,8 @@ jobs:
         with:
           context: apps/${{ matrix.app }}
           load: true
+          # This deployment's contact, on its legal pages. A clone sets its own.
+          build-args: VITE_CONTACT_EMAIL=contact@gabrieldiem.com
           tags: |
             ${{ env.IMAGE }}:${{ github.sha }}
             ${{ env.IMAGE }}:latest

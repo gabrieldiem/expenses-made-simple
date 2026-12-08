@@ -40,6 +40,16 @@ describe('signing in', () => {
       '/api/auth/google/start?lang=en',
     );
   });
+
+  it('links the privacy policy from sign-in, and shows it without an account', async () => {
+    mockApi({
+      'GET /api/me': SIGNED_OUT,
+      'GET /api/auth/options': [200, { google: true, dev_login: false }],
+    });
+    renderApp('/login');
+    await userEvent.click(await screen.findByRole('link', { name: 'Privacy policy' }));
+    expect(await screen.findByRole('heading', { name: 'Limited Use' })).toBeInTheDocument();
+  });
 });
 
 describe('overview', () => {

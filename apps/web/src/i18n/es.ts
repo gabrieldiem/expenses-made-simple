@@ -514,4 +514,92 @@ export const es: Messages = {
   err_ai_retention_not_none:
     'Bedrock dice que este modelo guardaría lo que se envía (su retención de datos no está en “none”), así que no se envió nada. Ponela en “No data retention” en la cuenta de AWS y probá de nuevo.',
   err_load: 'No se pudo cargar.',
+  legal_notice: 'Al entrar aceptás los',
+  legal_terms: 'Términos del servicio',
+  legal_and: 'y la',
+  legal_privacy: 'Política de privacidad',
+  legal_updated: 'Última actualización: 8 de diciembre de 2026',
+  legal_contact_fallback: 'quien opere esta copia de Expenses made simple',
+  legal_back: 'Volver a Expenses made simple',
+  privacy_intro:
+    'Expenses made simple es una app personal para seguir tus gastos. Esta página dice qué guarda sobre vos, qué le manda a un modelo de IA para leer tus resúmenes de tarjeta, y cómo llevarte todo o borrarlo.',
+  privacy_google_h: 'Qué datos de Google usamos',
+  privacy_google:
+    'Cuando entrás con Google, la app pide solo tu perfil básico y tu email (los permisos openid, email y profile). De eso guardamos tu nombre, tu dirección de email y el ID de tu cuenta de Google. No guardamos tu foto de perfil de Google, nunca vemos tu contraseña de Google y no tenemos acceso a tu Gmail, Drive, Contactos, Calendario ni a nada más de tu cuenta de Google.',
+  privacy_collect_h: 'Qué guardamos',
+  privacy_collect:
+    'Lo que cargás: tus compras (fecha, descripción, monto, moneda, categoría, comercio y tarjeta), los comercios y las descripciones de tarjeta que confirmás, las reglas que le escribís a la IA, tus tarjetas y cuentas, las cotizaciones, y tu perfil: monedas, idioma, formato de números y, si los completás, dónde vivís, tus bancos y unas palabras sobre cómo gastás. Si guardás tu propia clave de IA, la guardamos cifrada y solo mostramos sus últimos cuatro caracteres. De cada pedido a la IA registramos el modelo, cuántos tokens usó y cuánto costó, nunca lo que se envió ni lo que respondió.',
+  privacy_statements_h: 'Resúmenes de tarjeta',
+  privacy_statements:
+    'Un resumen que subís se lee en la memoria del servidor. Nunca se escribe en disco ni en la base de datos, y se descarta apenas se leyó. La lista de consumos que la IA copia de él espera en memoria hasta que agregás las compras o la descartás, como mucho una hora, y después desaparece. Solo se guardan las compras que agregás. Los registros del servidor nunca tienen un archivo, lo que se le mandó a la IA, lo que respondió ni una clave de API.',
+  privacy_ai_h: 'La IA, y quién la corre',
+  privacy_ai:
+    'Para leer un resumen y adivinar qué es cada comercio, la app le manda a un modelo de IA el texto del resumen (o, si está escaneado, las imágenes de sus páginas), las descripciones de tarjeta, tu perfil y tus reglas. Salvo que uses tu propia clave, ese modelo corre en Amazon Bedrock, en Estados Unidos, configurado para no guardar nada: Amazon no almacena lo que se le manda al modelo ni lo que responde. La app le pregunta a Amazon por esa configuración antes de mandar algo, y no manda nada si no está activa. Si guardás tu propia clave de otro proveedor, los pedidos hechos con ella quedan bajo tu propio acuerdo con ese proveedor, y los resúmenes solo se mandan cuando confirmás que no guarda nada. En Ajustes ves cada prompt palabra por palabra. Nada de lo que cargás se usa para entrenar modelos de IA.',
+  privacy_use_h: 'Para qué lo usamos',
+  privacy_use:
+    'Solo para que la app funcione para vos: mostrar tus gastos, convertir entre monedas, detectar débitos recurrentes y reconocer comercios. No vendemos tus datos, no los usamos para publicidad y no los usamos para evaluar tu solvencia.',
+  privacy_who_h: 'Quién más lo ve',
+  privacy_who:
+    'Nadie más que use la app. La app corre en servidores alquilados a Amazon Web Services en São Paulo, Brasil, y el proveedor de IA de arriba procesa lo que se le manda, como se explica ahí. Fuera de eso, compartimos datos solo cuando la ley lo exige.',
+  privacy_protect_h: 'Cómo protegemos tus datos',
+  privacy_protect:
+    'Todo el tráfico va cifrado con HTTPS. La base de datos no es accesible desde internet: solo el servidor de la app puede conectarse. La cookie que mantiene tu sesión no la pueden leer los scripts y solo viaja por HTTPS, y el servidor guarda solo un hash con clave de ella. Las claves de IA que guardás están cifradas, y solo los emails que el servidor permite pueden crear una cuenta. Aun así, ningún sistema es perfectamente seguro: no podemos garantizar que tus datos nunca se pierdan, se filtren o se accedan sin permiso.',
+  privacy_keep_h: 'Cuánto tiempo lo guardamos, y cómo borrarlo',
+  privacy_keep:
+    'Guardamos tus datos hasta que los borrás. En Vos y ajustes → Tus datos, Borrar mi cuenta elimina al instante de nuestra base de datos tus compras, comercios, reglas, ajustes, claves guardadas y datos de Google. También podés pedirnos que lo hagamos escribiendo a {email}. Las copias de recuperación de la base se borran en 15 días como mucho, y los registros del servidor se pisan a medida que se llenan. Las sesiones vencen a los 30 días.',
+  privacy_limited_h: 'Uso limitado',
+  privacy_limited:
+    'El uso y la transferencia por parte de Expenses made simple de la información recibida de las API de Google se ajustan a la Política de datos de usuario de los servicios de API de Google (https://developers.google.com/terms/api-services-user-data-policy), incluidos los requisitos de uso limitado. Usamos los datos de usuario de Google solo para ofrecer las funciones descritas acá. No los usamos ni los transferimos para publicidad, no los vendemos, no los usamos para evaluar la solvencia y no los usamos para desarrollar, mejorar o entrenar modelos de IA o de aprendizaje automático.',
+  privacy_cookies_h: 'Cookies y almacenamiento del navegador',
+  privacy_cookies:
+    'Usamos una cookie para mantener tu sesión hasta 30 días y otra que dura hasta 10 minutos mientras entrás. Tu navegador también guarda tu tema, idioma y formato de números. Nada se usa para rastrearte ni para publicidad.',
+  privacy_rights_h: 'Tus opciones',
+  privacy_rights:
+    'Podés editar o borrar cualquier compra, comercio o regla en la app, y descargar todo desde Vos y ajustes → Tus datos: todo en JSON, o tus compras en CSV. Para corregir cualquier otra cosa, escribí a {email}.',
+  privacy_kids_h: 'Menores',
+  privacy_kids: 'Expenses made simple no está pensada para menores de 18 años.',
+  privacy_changes_h: 'Cambios y contacto',
+  privacy_changes:
+    'Si cambiamos cómo usamos tus datos, vamos a actualizar esta página y la fecha de arriba antes de que el cambio rija. ¿Preguntas? Escribí a {email}.',
+  terms_intro:
+    'Estos términos cubren tu uso de Expenses made simple, una herramienta gratuita para seguir tus propios gastos.',
+  terms_accept_h: 'Aceptar estos términos',
+  terms_accept:
+    'Al entrar o usar Expenses made simple aceptás estos términos y la política de privacidad. Si no estás de acuerdo, no la uses.',
+  terms_service_h: 'Qué es',
+  terms_service:
+    'Una herramienta para registrar y graficar tus propios gastos. Es gratis, la corre una sola persona, solo pueden registrarse cuentas invitadas, y puede cambiar o dejar de funcionar en cualquier momento.',
+  terms_ai_h: 'La IA se equivoca',
+  terms_ai:
+    'Los resúmenes los lee y los comercios los reconoce un modelo de IA, que puede saltearse consumos, copiar mal un monto o una fecha, o elegir la categoría equivocada. Revisás cada línea antes de agregarla, y los totales son tan correctos como lo que agregaste. Chequeá todo lo importante contra el resumen de tu banco o tarjeta.',
+  terms_advice_h: 'No es asesoramiento financiero',
+  terms_advice:
+    'Los gráficos, totales, conversiones y observaciones son solo informativos. No son asesoramiento financiero, impositivo, contable ni legal. Las cotizaciones pueden estar desactualizadas o ser distintas de las que aplicó tu banco.',
+  terms_account_h: 'Tu cuenta',
+  terms_account:
+    'Entrás con tu cuenta de Google y sos responsable de lo que se haga con ella. Subí solo resúmenes y datos que sean tuyos o que tengas permitido usar.',
+  terms_keys_h: 'Tu propia clave de IA',
+  terms_keys:
+    'Si guardás una clave de un proveedor de IA, ese proveedor te cobra a vos los pedidos hechos con ella, según sus términos. Los costos que muestra la app son estimaciones.',
+  terms_yours_h: 'Tus datos son tuyos',
+  terms_yours:
+    'Conservás todos los derechos sobre lo que cargás. Nos permitís guardarlo y procesarlo solo para que la app funcione para vos, como dice la política de privacidad.',
+  terms_fair_h: 'Uso razonable',
+  terms_fair:
+    'No intentes romper la app, sobrecargarla o saltear sus límites, acceder a datos de otras personas, ni usarla para algo ilegal.',
+  terms_warranty_h: 'Sin garantía',
+  terms_warranty:
+    'Expenses made simple se ofrece “tal cual” y “según disponibilidad”, con todos sus fallos y sin garantía de ningún tipo, expresa o implícita, incluidas las de comerciabilidad, idoneidad para un fin determinado, exactitud, disponibilidad, seguridad o no infracción. No prometemos que funcione, que no tenga errores, que conserve tus datos ni que calcule algo correctamente. La usás bajo tu propio riesgo.',
+  terms_liability_h: 'Limitación de responsabilidad',
+  terms_liability:
+    'En la máxima medida que permita la ley, no somos responsables de ninguna pérdida de dinero, datos, ingresos u oportunidades, ni de ningún otro daño, sea directo, indirecto, incidental, especial, consecuente o punitivo, que provenga de Expenses made simple o esté relacionado con ella, con que la uses o no puedas usarla, o con algo que hiciste por algo que viste en ella, sea cual sea su causa e incluso si se nos avisó que podía pasar. Donde la responsabilidad no pueda excluirse, nuestra responsabilidad total con vos se limita a lo que nos pagaste por usarla, que es nada.',
+  terms_law_h: 'Si la ley dice otra cosa',
+  terms_law:
+    'Algunos lugares no permiten excluir o limitar ciertas garantías o responsabilidades, así que parte de lo anterior puede no aplicarse a vos; en ese caso se aplica en la máxima medida que permita la ley, y nada en estos términos limita un derecho que la ley dice que no puede limitarse. Si alguna parte de estos términos no puede aplicarse, el resto sigue vigente. Estos términos y la política de privacidad son el acuerdo completo entre vos y nosotros sobre Expenses made simple.',
+  terms_end_h: 'Fin',
+  terms_end:
+    'Podés dejar de usar Expenses made simple y borrar tu cuenta cuando quieras desde Vos y ajustes → Tus datos. Podemos suspender o eliminar una cuenta, o dejar de correr la app, en cualquier momento. Las secciones sobre asesoramiento, garantía y responsabilidad siguen valiendo después de que tu cuenta ya no exista.',
+  terms_changes_h: 'Cambios y contacto',
+  terms_changes:
+    'Si estos términos cambian, vamos a actualizar esta página y la fecha de arriba. ¿Preguntas? Escribí a {email}.',
 };

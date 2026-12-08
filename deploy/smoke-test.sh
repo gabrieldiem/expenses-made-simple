@@ -57,6 +57,10 @@ check "script is compressed behind Caddy" 'Content-Encoding: gzip' -D - -o /dev/
   -H 'Accept-Encoding: gzip' -H 'Via: 1.1 Caddy' "$BASE$script"
 check "a deep link serves the app" 'id="root"' "$BASE/overview"
 check "robots.txt is a real file" 'User-agent' "$BASE/robots.txt"
+check "privacy policy without JavaScript" 'Google user data we access' "$BASE/privacy"
+check "privacy policy has the Limited Use statement" 'Limited Use requirements' "$BASE/privacy"
+check "terms without JavaScript" 'The AI makes mistakes' "$BASE/terms"
+check "home page describes the app without JavaScript" 'personal expense tracker' "$BASE/"
 check "Google sign-in offered, dev login off" '"google":true,"dev_login":false' "$BASE/api/auth/options"
 check "Google sign-in redirects" 'location: https://accounts.google.com' -D - -o /dev/null "$BASE/api/auth/google/start"
 check "dev login is blocked" '^404' -o /dev/null -w '%{http_code}' -X POST \

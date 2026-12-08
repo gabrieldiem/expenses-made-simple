@@ -4,6 +4,7 @@ import { AppShell } from './components/AppShell';
 import { Gate } from './features/auth/Gate';
 import { LoginPage } from './features/auth/LoginPage';
 import { ImportPage } from './features/import/ImportPage';
+import { PrivacyPage, TermsPage } from './features/legal/LegalPages';
 import { MerchantsPage } from './features/merchants/MerchantsPage';
 import { NotFoundPage } from './features/NotFoundPage';
 import { OverviewPage } from './features/overview/OverviewPage';
@@ -14,6 +15,8 @@ export function App() {
   return (
     <Routes>
       <Route index element={<Navigate to="/overview" replace />} />
+      <Route path="privacy" element={<PrivacyPage />} />
+      <Route path="terms" element={<TermsPage />} />
       <Route element={<Gate allow="guest" />}>
         <Route path="login" element={<LoginPage />} />
       </Route>

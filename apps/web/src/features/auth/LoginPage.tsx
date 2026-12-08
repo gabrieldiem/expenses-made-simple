@@ -5,6 +5,7 @@ import { useSearchParams } from 'react-router';
 import { googleSignInUrl, useAuthOptions, useDevLogin } from '../../api/hooks';
 import { errorMessageKey } from '../../api/errors';
 import { Button } from '../../components/Button';
+import { LegalLinks } from '../../components/LegalLinks';
 import { Segmented } from '../../components/Segmented';
 import ui from '../../components/ui.module.css';
 import { useI18n } from '../../i18n/context';
@@ -101,6 +102,7 @@ export function LoginPage() {
             <p className={ui.sub}>{t('login_demo_hint')}</p>
           </form>
         )}
+        <LegalLinks />
       </section>
     </main>
   );
