@@ -53,6 +53,8 @@ make local       # Run the api natively with --reload against the dev postgres
 make migrate     # Apply Alembic migrations (inside the dev api container)
 make migration m="add budgets table"   # Autogenerate a new migration
 make clean       # Stop both stacks and delete their database volumes
+make first-deploy   # Once: GitHub prod environment, Portainer stack, DNS and Caddy (wizard)
+make smoke tag=<sha> # The pre-deploy smoke test, on images you built
 ```
 
 Ports: web dev 5173, api 8080 (Swagger UI at `/api/docs`), postgres 127.0.0.1:5432, prod web 8081. All configurable in `.env`.
@@ -64,6 +66,7 @@ The `run-stack` skill describes how to start the stack and verify a change end t
 - `apps/api`: FastAPI on Python 3.13. Layers and rules are in its CLAUDE.md.
 - `apps/web`: React + TypeScript + Vite, built static and served by nginx. Rules are in its CLAUDE.md.
 - `.github/workflows/test.yml`: lint and tests on every push that isn't to `main`.
+- `.github/workflows/deploy.yml` and `deploy/`: a push to `main` deploys to expenses.gabrieldiem.com through Portainer, like gymbros ([production](docs/operations/production.md)).
 - `docs/`: product, design and glossary; `internals/` for decisions and traps; `operations/` for running it.
 - `.claude/skills/`: the project skills listed below.
 

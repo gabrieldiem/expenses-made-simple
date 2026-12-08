@@ -2,7 +2,15 @@
 
 `docker-compose.yaml` (`make prod`) is the production shape: postgres, the api (migrates, then starts uvicorn) and nginx serving the built web app and proxying `/api`. Only nginx publishes a port. Put it behind something that terminates TLS (Caddy, a tunnel, a load balancer).
 
-There is no deploy pipeline yet (see `BACKLOG.md`).
+## Deploy
+
+It runs like gymbros: the Portainer stack `expenses` on gd-edge-br, web on `127.0.0.1:8094`, behind Caddy at https://expenses.gabrieldiem.com. The stack file is `deploy/compose.edge.yaml`.
+
+- **A push to `main` deploys.** `.github/workflows/deploy.yml` runs the tests, builds and Trivy-scans both images, pushes them to `registry.gabrieldiem.com` tagged with the commit, starts the stack file with them on an empty database (`deploy/smoke-test.sh`, which also rehearses a rollback), then `deploy/portainer-deploy.sh` points Portainer at the commit and waits until it's healthy. If the new version doesn't come up, it puts the previous one back.
+- **Roll back or redeploy:** Actions → Redeploy → Run workflow with an older commit SHA.
+- **Env vars live in Portainer** (Stacks → expenses → Environment variables). A new variable also needs a `NAME: ${NAME}` line in the stack file. Don't edit the compose text in Portainer: every deploy replaces it.
+- **The first deploy** is `make first-deploy` (`deploy/first-deploy-wizard.sh`): it sets up GitHub's `prod` environment, the Google OAuth client, the stack's secrets, the first images, the stack, DNS and Caddy.
+- `WEB_CONCURRENCY` is fixed at 1 in the stack file: imports waiting to be added live in the worker's memory.
 
 ## Environment
 
@@ -28,7 +36,7 @@ And in production it also needs, to be usable:
 
 ## Backups
 
-Postgres holds everything, including uploaded statements until they're read. Back up the `postgres_data` volume (`pg_dump` from the container). Statements are dropped once read and unfinished imports after 30 days, so backups mostly hold purchases, merchants and settings.
+Postgres holds everything except statements, which are read in memory and never stored. Back up the database with `pg_dump` from the postgres container (on the edge, the volume is `expenses_pgdata`). Backups hold purchases, merchants, rules and settings, with saved AI keys sealed by `ENCRYPTION_SECRET`.
 
 ## Rollback
 

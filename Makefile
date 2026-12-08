@@ -1,7 +1,7 @@
 # Makefile for the expense-simple monorepo (apps/api + apps/web)
 
 # Declare phony targets to avoid conflicts with files of the same name
-.PHONY: install up down prod local test test-api test-web e2e precommit migrate migration seed clean
+.PHONY: install up down prod local test test-api test-web e2e precommit migrate migration seed clean first-deploy smoke
 
 DEV := docker compose -f docker-compose-dev.yaml
 PROD := docker compose -f docker-compose.yaml
@@ -73,3 +73,11 @@ seed:
 clean:
 	$(PROD) down -v --remove-orphans || true
 	$(DEV) down -v --remove-orphans || true
+
+# Once, before the first push of main: GitHub's prod environment, the Portainer stack, DNS, Caddy.
+first-deploy:
+	deploy/first-deploy-wizard.sh
+
+# What CI runs before every deploy, on images you built: make smoke tag=<image tag>
+smoke:
+	deploy/smoke-test.sh $(tag)

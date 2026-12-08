@@ -1,0 +1,131 @@
+# Expenses made simple in production: the Portainer stack "expenses" on gd-edge-br (São Paulo).
+#
+# CI builds both images and pushes them to registry.gabrieldiem.com tagged with the commit SHA, then
+# deploy/portainer-deploy.sh sends this file to Portainer with IMAGE_TAG=<sha>. Caddy on the edge
+# serves https://expenses.gabrieldiem.com and forwards to the web container (127.0.0.1:8094); web's
+# nginx proxies /api to the api service, as in docker-compose.yaml.
+#
+# Every ${VALUE} below is set in Portainer: Stacks → expenses → Environment variables. Never put
+# values here. To pass a new variable to the api (e.g. an AI_ASK_BELOW tuning override), add it to
+# the api's environment list below as NAME: ${NAME} and set its value in Portainer.
+name: expenses
+
+# Docker keeps at most 30 MB of logs per service, then drops the oldest.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  postgres:
+    logging: *logging
+    image: postgres:18-alpine
+    restart: unless-stopped
+    # Sized for a 2 GB box shared with other stacks and a database of a few MB: small buffers, room
+    # for the api's pool (DB_POOL_SIZE + DB_MAX_OVERFLOW) plus migrations, one I/O worker.
+    command:
+      - postgres
+      - -c
+      - shared_buffers=32MB
+      - -c
+      - max_connections=20
+      - -c
+      - io_workers=1
+      - -c
+      - maintenance_work_mem=16MB
+      - -c
+      - effective_cache_size=128MB
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-expenses}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in Portainer}
+      POSTGRES_DB: ${POSTGRES_DB:-expenses}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      # Ready means the real server answers a query in the app's database over TCP. On a new volume
+      # the image first runs a socket-only server for its setup, then restarts: pg_isready on the
+      # socket passes during that window, so the api would start against a database about to go.
+      test: ["CMD-SHELL", "pg_isready -q -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB} && psql -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB} -tAc 'select 1' >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+      start_interval: 1s
+    mem_limit: 256m
+
+  api:
+    logging: *logging
+    image: registry.gabrieldiem.com/expenses-api:${IMAGE_TAG:?set IMAGE_TAG (a commit SHA) in Portainer}
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      APP_ENV: production
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      # Keep it at 1: imports waiting to be added live only in the worker's memory.
+      WEB_CONCURRENCY: "1"
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: ${POSTGRES_USER:-expenses}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in Portainer}
+      POSTGRES_DB: ${POSTGRES_DB:-expenses}
+      SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET in Portainer}
+      # Changing it makes every AI key saved in Settings unreadable.
+      ENCRYPTION_SECRET: ${ENCRYPTION_SECRET:?set ENCRYPTION_SECRET in Portainer}
+      COOKIE_SECURE: "true"
+      # Google redirects back here. Its callback must be registered in the Google Cloud console.
+      PUBLIC_URL: https://expenses.gabrieldiem.com
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?set GOOGLE_CLIENT_ID in Portainer}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?set GOOGLE_CLIENT_SECRET in Portainer}
+      # Comma-separated. Required: the server's AI key pays for whoever signs in.
+      ALLOWED_EMAILS: ${ALLOWED_EMAILS:?set ALLOWED_EMAILS in Portainer}
+      AI_PROVIDER: ${AI_PROVIDER:-bedrock}
+      AI_MODEL: ${AI_MODEL:-moonshotai.kimi-k2.5}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ANTHROPIC_KEY_HAS_ZDR: ${ANTHROPIC_KEY_HAS_ZDR:-false}
+      AWS_BEARER_TOKEN_BEDROCK: ${AWS_BEARER_TOKEN_BEDROCK:-}
+      BEDROCK_REGION: ${BEDROCK_REGION:-us-east-1}
+      # The api still asks Bedrock before every model it uses, and refuses unless it says none.
+      BEDROCK_NO_DATA_RETENTION: ${BEDROCK_NO_DATA_RETENTION:-false}
+      VERTEX_PROJECT_ID: ${VERTEX_PROJECT_ID:-}
+      VERTEX_LOCATION: ${VERTEX_LOCATION:-global}
+      VERTEX_NO_DATA_RETENTION: ${VERTEX_NO_DATA_RETENTION:-false}
+      GOOGLE_CREDENTIALS_JSON: ${GOOGLE_CREDENTIALS_JSON:-}
+      # Swagger UI at /api/docs. Set API_DOCS_ENABLED=false in Portainer to turn it off.
+      API_DOCS_ENABLED: ${API_DOCS_ENABLED:-true}
+    healthcheck:
+      # /health runs a query and answers 503 if the database is down, which fails urlopen.
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/health', timeout=5)"]
+      interval: 10s
+      timeout: 10s
+      retries: 5
+      start_period: 15s
+      start_interval: 1s
+    # Reading a statement holds the file and the model's reply in memory for a moment.
+    mem_limit: 320m
+
+  web:
+    logging: *logging
+    image: registry.gabrieldiem.com/expenses-web:${IMAGE_TAG:?set IMAGE_TAG (a commit SHA) in Portainer}
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8094:80"
+    healthcheck:
+      # Serving the app, not just answering: the built index.html with the React root in it.
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/ | grep -q 'id=\"root\"'"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+    mem_limit: 64m
+
+volumes:
+  # A named volume (expenses_pgdata on the edge), not a bind mount: Portainer forbids host bind
+  # mounts for the non-admin `ci` user that deploys. Stack updates keep it; only an explicit volume
+  # removal deletes the data.
+  pgdata:
