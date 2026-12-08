@@ -20,7 +20,7 @@ router = APIRouter(prefix="/catalog", tags=["Catalog"])
 @router.get("", response_model=CatalogResponse)
 async def catalog(settings: Settings = Depends(get_settings)) -> CatalogResponse:
     """Fixed by configuration, so the web caches it for the session."""
-    server_keys = ai_defaults().server_keys
+    defaults = ai_defaults()
     return CatalogResponse(
         categories=[CategoryResponse(id=c.id, color=c.color) for c in load_categories()],
         unsorted=CategoryResponse(id=unsorted_category().id, color=unsorted_category().color),
@@ -30,9 +30,10 @@ async def catalog(settings: Settings = Depends(get_settings)) -> CatalogResponse
                 id=p.id,
                 name=p.name,
                 key_hint=p.key_hint,
-                model=_model(p.model(settings.ai_model)),
-                server_key=p.id in server_keys,
-                server_key_has_zdr=p.id in server_keys and settings.anthropic_key_has_zdr,
+                model=_model(p.model),
+                server_key=p.id in defaults.server_keys,
+                server_key_has_zdr=p.id in defaults.server_keys
+                and defaults.server_key_has_zdr.get(p.id, False),
             )
             for p in load_providers()
             if p.id == settings.ai_provider

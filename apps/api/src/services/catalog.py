@@ -6,7 +6,7 @@ from decimal import Decimal
 from functools import cache
 from pathlib import Path
 
-from services.errors import UnknownCategory, UnknownModel, UnknownProvider
+from services.errors import UnknownCategory, UnknownProvider
 
 _RESOURCES = Path(__file__).resolve().parent.parent / "resources"
 UNSORTED = "unsorted"
@@ -54,19 +54,15 @@ class AiModel:
 
 @dataclass(frozen=True, slots=True)
 class AiProvider:
-    """A provider and the models this server offers from it."""
+    """A provider and the one model this server uses through it (Claude Haiku 5.5, under the
+    provider's own id and price). `endpoint` is the Messages API base URL when it isn't
+    Anthropic's, with `{region}` filled in from the environment."""
 
     id: str
     name: str
     key_hint: str
-    models: tuple[AiModel, ...]
-
-    def model(self, model_id: str) -> AiModel:
-        """The model with this id, or UnknownModel."""
-        for model in self.models:
-            if model.id == model_id:
-                return model
-        raise UnknownModel(model_id)
+    endpoint: str
+    model: AiModel
 
 
 def _read(name: str) -> dict:
@@ -106,7 +102,8 @@ def load_providers() -> tuple[AiProvider, ...]:
             id=item["id"],
             name=item["name"],
             key_hint=item["key_hint"],
-            models=tuple(_model(m) for m in item["models"]),
+            endpoint=item["endpoint"],
+            model=_model(item["model"]),
         )
         for item in _read("ai_providers.json")["providers"]
     )

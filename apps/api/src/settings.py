@@ -8,6 +8,7 @@ session and encryption secrets) are env-only. `_validate()` fails fast at import
 import json
 import logging
 import os
+import re
 from pathlib import Path
 from typing import Any, Dict
 from urllib.parse import quote
@@ -54,6 +55,11 @@ class Settings:
     # its organization has Zero Data Retention.
     anthropic_api_key: str = ""
     anthropic_key_has_zdr: bool = False
+    # Amazon Bedrock: an API key (bearer token) from the Bedrock console, its region, and
+    # whether the AWS account's data retention is set to "No data retention".
+    bedrock_api_key: str = ""
+    bedrock_region: str = "us-east-1"
+    bedrock_no_data_retention: bool = False
 
     # --- Tuning (settings.json, env overrides) ---
     # Where "today" is: which day a purchase falls on and when a month ends.
@@ -62,9 +68,9 @@ class Settings:
     money_currencies: str = "ARS,USD,EUR,BRL"
     money_default_currency: str = "ARS"
 
+    # Who runs the model: anthropic or bedrock (resources/ai_providers.json). Each offers only
+    # Claude Haiku 5.5.
     ai_provider: str = "anthropic"
-    # The one model every AI call uses. It must be in resources/ai_providers.json.
-    ai_model: str = "claude-haiku-5-5"
     # Refuse to send a statement until whoever's key pays has said their Anthropic organization
     # has Zero Data Retention (a contract with Anthropic; the API can't confirm it).
     ai_require_zdr: bool = True
@@ -192,6 +198,11 @@ class Settings:
         self.anthropic_key_has_zdr = self._env_bool(
             "ANTHROPIC_KEY_HAS_ZDR", self.anthropic_key_has_zdr
         )
+        self.bedrock_api_key = os.getenv("AWS_BEARER_TOKEN_BEDROCK", self.bedrock_api_key).strip()
+        self.bedrock_region = os.getenv("BEDROCK_REGION", self.bedrock_region).strip()
+        self.bedrock_no_data_retention = self._env_bool(
+            "BEDROCK_NO_DATA_RETENTION", self.bedrock_no_data_retention
+        )
         for key in self._JSON_KEYS:
             setattr(self, key, self._env_override(key))
 
@@ -225,15 +236,17 @@ class Settings:
             raise ValueError("imports.keep_minutes must be at least 5, max_pending at least 1")
 
     def _validate_model(self) -> None:
-        """The provider and model must be ones resources/ai_providers.json offers."""
+        """The provider must be one resources/ai_providers.json offers."""
         # pylint: disable=import-outside-toplevel
         from services.catalog import provider
-        from services.errors import UnknownModel, UnknownProvider
+        from services.errors import UnknownProvider
 
         try:
-            provider(self.ai_provider).model(self.ai_model)
-        except (UnknownProvider, UnknownModel) as error:
-            raise ValueError(f"ai.provider / ai.model aren't offered: {error}") from error
+            provider(self.ai_provider)
+        except UnknownProvider as error:
+            raise ValueError(f"ai.provider isn't offered: {error}") from error
+        if not re.fullmatch(r"[a-z]{2}(-[a-z]+)+-\d", self.bedrock_region):
+            raise ValueError("BEDROCK_REGION must be an AWS region like us-east-1")
 
     def _validate_production(self) -> None:
         if len(self.session_secret) < 32 or len(self.encryption_secret) < 32:

@@ -25,7 +25,21 @@ def test_pending_imports_are_forgotten_after_keep_and_limited_per_person():
 
 
 def test_haiku_is_priced_per_million_tokens_with_the_long_context_rate_above_its_threshold():
-    prices = provider("anthropic").model("claude-haiku-5-5").prices
+    prices = provider("anthropic").model.prices
     assert prices.cost(100_000, 0) == Decimal("0.01")  # at the threshold: still the base rate
     assert prices.cost(12_000, 800) == Decimal("0.0016")
     assert prices.cost(100_001, 1_000) == Decimal("0.0525005")
+
+
+def test_every_provider_offers_only_haiku_bedrock_at_its_regional_price():
+    anthropic, bedrock = provider("anthropic"), provider("bedrock")
+    assert (anthropic.model.id, bedrock.model.id) == (
+        "claude-haiku-5-5",
+        "anthropic.claude-haiku-5-5",
+    )
+    assert anthropic.model.label == bedrock.model.label == "Claude Haiku 5.5"
+    assert bedrock.model.prices.cost(1_000_000, 0) > anthropic.model.prices.cost(1_000_000, 0)
+    assert (
+        bedrock.endpoint.format(region="us-east-1")
+        == "https://bedrock-mantle.us-east-1.api.aws/anthropic"
+    )

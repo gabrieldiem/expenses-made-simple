@@ -71,9 +71,15 @@ def test_database_url_escapes_credentials(monkeypatch):
     assert ":p%40ss%2Fword@" in Settings().database_url
 
 
-def test_the_model_must_be_one_the_catalog_offers(monkeypatch):
-    monkeypatch.setenv("AI_MODEL", "claude-opus-5-5")
-    with pytest.raises(ValueError, match="ai.model"):
+def test_the_provider_must_be_one_the_catalog_offers(monkeypatch):
+    monkeypatch.setenv("AI_PROVIDER", "openai")
+    with pytest.raises(ValueError, match="ai.provider"):
+        Settings()
+
+
+def test_bedrock_needs_a_real_region(monkeypatch):
+    monkeypatch.setenv("BEDROCK_REGION", "https://evil.example")
+    with pytest.raises(ValueError, match="BEDROCK_REGION"):
         Settings()
 
 

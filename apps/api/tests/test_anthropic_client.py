@@ -119,3 +119,28 @@ async def test_a_refusal_is_reported_rather_than_read_as_an_empty_table():
         await _gateway(200, _message("", stop_reason="refusal"), []).read_statement(
             HAIKU, "x", "Copy it."
         )
+
+
+async def test_on_bedrock_the_same_request_goes_to_aws_with_the_bedrock_key():
+    seen: list[httpx2.Request] = []
+
+    def handle(request: httpx2.Request) -> httpx2.Response:
+        seen.append(request)
+        return httpx2.Response(200, json=_message("OK"))
+
+    gateway = AnthropicGateway(
+        logger,
+        base_url="https://bedrock-mantle.us-east-1.api.aws/anthropic",
+        transport=httpx2.MockTransport(handle),
+        max_retries=0,
+    )
+    call = AiCall("ABSK-test-key", "anthropic.claude-haiku-5-5", 16000, "low")
+    await gateway.read_statement(call, "05-Dic-25 FARMACITY 215 12.400,00", "Copy it.")
+    await gateway.check(call)
+    assert [str(r.url) for r in seen] == [
+        "https://bedrock-mantle.us-east-1.api.aws/anthropic/v1/messages"
+    ] * 2
+    assert {r.headers["authorization"] for r in seen} == {"Bearer ABSK-test-key"}
+    assert _body(seen)["model"] == "anthropic.claude-haiku-5-5"
+    check = json.loads(seen[1].content)
+    assert check["messages"] == [{"role": "user", "content": "Reply with OK."}]

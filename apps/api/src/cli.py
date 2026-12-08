@@ -2,18 +2,16 @@
 
 python cli.py migrate                 # what the production image runs on start
 python cli.py seed-demo [--reset]     # the demo account (demo@example.com), never in production
-python cli.py eval-reading --spend    # score the reading prompt on resources/evals (bills the key)
+python cli.py eval-reading --spend    # score the reading prompt (bills the server's key)
 """
 
 import argparse
 import asyncio
-import os
 import sys
 from decimal import Decimal
 
-from clients.anthropic_client import AnthropicGateway
 from db.migrate import run_migrations
-from dependencies import build_demo_seed, logger, session_factory, settings
+from dependencies import ai_defaults, ai_gateways, build_demo_seed, session_factory, settings
 from services.ai_types import AiCall
 from services.catalog import provider
 from services.markdown_table import parse_table
@@ -36,7 +34,7 @@ async def seed_demo(reset: bool) -> str:
 
 async def eval_reading(api_key: str) -> str:
     """Read every eval case with the real prompt, model and parser; report how each did."""
-    model = provider(settings.ai_provider).model(settings.ai_model)
+    model = provider(settings.ai_provider).model
     call = AiCall(api_key, model.id, settings.ai_reading_max_tokens, "low")
     facts = ProfileFacts(
         "Demo",
@@ -49,7 +47,7 @@ async def eval_reading(api_key: str) -> str:
         ("USD", "EUR", "BRL"),
     )
     system = render(reading_prompt(facts))
-    gateway = AnthropicGateway(logger)
+    gateway = ai_gateways[settings.ai_provider]
     lines, total_cost = [
         f"{'case':<24} recall  precision  descriptors  tokens in/out   US$"
     ], Decimal(0)
@@ -78,7 +76,7 @@ def _parser() -> argparse.ArgumentParser:
     seed.add_argument("--reset", action="store_true", help="Delete the demo account first")
     evaluate = commands.add_parser("eval-reading", help="Score the reading prompt (bills the key)")
     evaluate.add_argument(
-        "--spend", action="store_true", help="Really call the model, on ANTHROPIC_API_KEY"
+        "--spend", action="store_true", help="Really call the model, on the server's key"
     )
     return parser
 
@@ -93,13 +91,13 @@ def main(argv: list[str]) -> int:
         # settings loads .env, so a key is usually there: only --spend says to bill it.
         if not args.spend:
             print(
-                "This calls the model on ANTHROPIC_API_KEY. Add --spend to run it.", file=sys.stderr
+                "This calls the model on the server's key. Add --spend to run it.", file=sys.stderr
             )
             return 1
-        api_key = os.getenv("ANTHROPIC_API_KEY", "")
+        api_key = ai_defaults().server_keys.get(settings.ai_provider, "")
         if not api_key:
             print(
-                "Set ANTHROPIC_API_KEY to run the eval (it sends only the fake cases).",
+                f"No server key for {settings.ai_provider} (it sends only the fake cases).",
                 file=sys.stderr,
             )
             return 1

@@ -165,7 +165,7 @@ async def usage(
     usages: UsageService = Depends(get_usage_service),
 ) -> UsageResponse:
     """What the AI cost you: tokens and US dollars, this month, all time and by month."""
-    model = find_provider(settings.ai_provider).model(settings.ai_model)
+    model = find_provider(settings.ai_provider).model
     summary = await usages.summary(user, model)
     return UsageResponse(
         model=model.id,

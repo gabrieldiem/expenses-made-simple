@@ -4,6 +4,8 @@ what it all cost."""
 from sqlalchemy import select
 
 from db.tables.ai_settings import AiSettings
+from dependencies import get_ai_gateways
+from main import app
 
 
 async def test_a_saved_key_is_encrypted_only_its_hint_returns_and_it_needs_zdr_again(
@@ -87,3 +89,23 @@ async def test_rules_can_be_added_and_removed(client, me, ai):
     assert [r["text"] for r in (await client.get("/api/ai/rules")).json()] == ["DLO* is dLocal"]
     assert (await client.delete(f"/api/ai/rules/{rule['id']}")).status_code == 204
     assert (await client.delete(f"/api/ai/rules/{rule['id']}")).status_code == 404
+
+
+async def test_on_bedrock_the_server_key_needs_no_data_retention_and_an_anthropic_key_stays_home(
+    client, me, ai, monkeypatch
+):
+    monkeypatch.setattr("dependencies.settings.ai_provider", "bedrock")
+    monkeypatch.setattr("dependencies.settings.bedrock_api_key", "ABSK-server")
+    view = (await client.get("/api/ai")).json()
+    assert (view["provider"], view["key_source"], view["zdr_ok"]) == ("bedrock", "server", False)
+    monkeypatch.setattr("dependencies.settings.bedrock_no_data_retention", True)
+    view = (await client.get("/api/ai")).json()
+    assert (view["model"], view["zdr_ok"]) == ("anthropic.claude-haiku-5-5", True)
+    [bedrock] = (await client.get("/api/catalog")).json()["providers"]
+    assert (bedrock["id"], bedrock["server_key_has_zdr"]) == ("bedrock", True)
+    ai_gateways = {"bedrock": ai}
+    monkeypatch.setitem(app.dependency_overrides, get_ai_gateways, lambda: ai_gateways)
+    checked = await client.post("/api/ai/check")
+    assert checked.status_code == 204, checked.text
+    [(_, call, _)] = [c for c in ai.calls if c[0] == "check"]
+    assert (call.api_key, call.model) == ("ABSK-server", "anthropic.claude-haiku-5-5")

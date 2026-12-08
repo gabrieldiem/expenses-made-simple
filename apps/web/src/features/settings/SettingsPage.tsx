@@ -305,7 +305,15 @@ function MoneyCard({ me, catalog }: { me: Me; catalog: Catalog }) {
   );
 }
 
-const ZDR_DOCS = 'https://platform.claude.com/docs/en/manage-claude/api-and-data-retention';
+const ZDR_DOCS: Record<string, string> = {
+  anthropic: 'https://platform.claude.com/docs/en/manage-claude/api-and-data-retention',
+  bedrock: 'https://docs.aws.amazon.com/bedrock/latest/userguide/data-retention.html',
+};
+
+/** The same message, worded for the provider: on Bedrock, retention is the AWS account's
+ * setting and Anthropic never sees the request. */
+const forProvider = (key: string, provider: string) =>
+  (provider === 'bedrock' ? `${key}_bedrock` : key) as MessageKey;
 
 function AiCard({ ai, catalog }: { ai: AiSettings; catalog: Catalog }) {
   const { t, numbers } = useI18n();
@@ -333,6 +341,7 @@ function AiCard({ ai, catalog }: { ai: AiSettings; catalog: Catalog }) {
           <b>{provider.model.label}</b>
           <span className={styles.only}>{t('ai_model_only')}</span>
           <p>{t('ai_model_note')}</p>
+          <p>{t(forProvider('ai_runs_on', provider.id), { provider: provider.name })}</p>
           <p className={styles.help}>
             {t('ai_price', {
               input: usdAmount(provider.model.prices.input_per_mtok, numbers),
@@ -439,19 +448,20 @@ function AiCard({ ai, catalog }: { ai: AiSettings; catalog: Catalog }) {
  * your confirmation; the server's key needs the operator's (ANTHROPIC_KEY_HAS_ZDR). */
 function ZdrBlock({ ai, onConfirm }: { ai: AiSettings; onConfirm: (value: boolean) => void }) {
   const { t } = useI18n();
+  const k = (key: string) => forProvider(key, ai.provider);
   const status: MessageKey = !ai.zdr_required
     ? 'zdr_not_required'
     : ai.key_source === 'server'
       ? ai.zdr_ok
-        ? 'zdr_server_ok'
-        : 'zdr_server_missing'
+        ? k('zdr_server_ok')
+        : k('zdr_server_missing')
       : ai.zdr_ok
         ? 'zdr_ok'
-        : 'zdr_missing';
+        : k('zdr_missing');
   return (
     <div className={cx(styles.task, styles.zdr)}>
-      <b>{t('zdr_title')}</b>
-      <p>{t('zdr_body')}</p>
+      <b>{t(k('zdr_title'))}</b>
+      <p>{t(k('zdr_body'))}</p>
       {ai.zdr_required && ai.key_source === 'yours' && (
         <label className={styles.check}>
           <input
@@ -459,7 +469,7 @@ function ZdrBlock({ ai, onConfirm }: { ai: AiSettings; onConfirm: (value: boolea
             checked={ai.zdr_confirmed}
             onChange={(event) => onConfirm(event.target.checked)}
           />
-          <span>{t('zdr_confirm')}</span>
+          <span>{t(k('zdr_confirm'))}</span>
         </label>
       )}
       <p
@@ -469,8 +479,13 @@ function ZdrBlock({ ai, onConfirm }: { ai: AiSettings; onConfirm: (value: boolea
       >
         {t(status)}
       </p>
-      <a className={styles.link} href={ZDR_DOCS} target="_blank" rel="noreferrer">
-        {t('zdr_link')}
+      <a
+        className={styles.link}
+        href={ZDR_DOCS[ai.provider] ?? ZDR_DOCS.anthropic}
+        target="_blank"
+        rel="noreferrer"
+      >
+        {t(k('zdr_link'))}
       </a>
     </div>
   );

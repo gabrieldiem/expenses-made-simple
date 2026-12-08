@@ -32,6 +32,7 @@ from db.tables.user import User
 from initializers import init_logger
 from services.ai_settings_service import AiDefaults, AiSettingsService
 from services.ai_types import AiGateway
+from services.catalog import provider
 from services.auth_service import AuthService, NewAccount
 from services.demo_seed import DemoRepositories, DemoSeedService
 from services.export_service import ExportService
@@ -69,7 +70,12 @@ session_tokens = SessionTokens(settings.session_secret)
 secret_box = SecretBox(settings.encryption_secret)
 # One gateway per provider this server can call. A new provider is a new entry here plus its
 # models in resources/ai_providers.json.
-ai_gateways: dict[str, AiGateway] = {"anthropic": AnthropicGateway(logger)}
+ai_gateways: dict[str, AiGateway] = {
+    "anthropic": AnthropicGateway(logger),
+    "bedrock": AnthropicGateway(
+        logger, base_url=provider("bedrock").endpoint.format(region=settings.bedrock_region)
+    ),
+}
 # Imports waiting to be added or discarded, in this process's memory only (pending_imports.py).
 pending_imports = PendingImports(
     utc_now, timedelta(minutes=settings.imports_keep_minutes), settings.imports_max_pending
@@ -195,15 +201,19 @@ def get_export_service(session: AsyncSession = DB_SESSION) -> ExportService:
 
 def ai_defaults() -> AiDefaults:
     """settings.json → ai, and the server-wide key."""
+    keys = {"anthropic": settings.anthropic_api_key, "bedrock": settings.bedrock_api_key}
     return AiDefaults(
         provider=settings.ai_provider,
-        model=settings.ai_model,
+        model=provider(settings.ai_provider).model.id,
         require_zdr=settings.ai_require_zdr,
         ask_below=settings.ai_ask_below,
         reading_max_tokens=settings.ai_reading_max_tokens,
         merchant_max_tokens=settings.ai_merchant_max_tokens,
-        server_keys={"anthropic": settings.anthropic_api_key} if settings.anthropic_api_key else {},
-        server_key_has_zdr=settings.anthropic_key_has_zdr,
+        server_keys={p: key for p, key in keys.items() if key},
+        server_key_has_zdr={
+            "anthropic": settings.anthropic_key_has_zdr,
+            "bedrock": settings.bedrock_no_data_retention,
+        },
     )
 
 

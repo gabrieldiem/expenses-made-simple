@@ -329,6 +329,20 @@ export const es: Messages = {
     'La clave de este servidor no está marcada con retención cero de datos. Guardá tu propia clave para leer resúmenes.',
   zdr_not_required: 'Este servidor no exige retención cero de datos.',
   zdr_link: 'Qué cubre la retención cero de datos',
+  ai_runs_on: 'A través de {provider}, con la clave de abajo.',
+  ai_runs_on_bedrock:
+    'A través de {provider}: AWS corre el modelo, y Anthropic nunca ve lo que se envía.',
+  zdr_title_bedrock: 'Sin retención de datos',
+  zdr_body_bedrock:
+    'Los resúmenes solo van a Bedrock cuando la cuenta de AWS de la clave no guarda nada: su retención de datos de Bedrock en “No data retention”. Esta app no puede verificar esa opción, así que confirmalo acá.',
+  zdr_confirm_bedrock:
+    'La retención de datos de Bedrock de mi cuenta de AWS está en “No data retention”',
+  zdr_missing_bedrock:
+    'No se va a leer ningún resumen hasta que confirmes “No data retention”. Los CSV y Excel con columnas conocidas se importan igual.',
+  zdr_server_ok_bedrock: 'La cuenta de Bedrock de este servidor está en “No data retention”.',
+  zdr_server_missing_bedrock:
+    'La cuenta de Bedrock de este servidor no está marcada como “No data retention” (BEDROCK_NO_DATA_RETENTION). No se leen resúmenes hasta que lo esté.',
+  zdr_link_bedrock: 'Retención de datos en Bedrock',
   privacy_title: 'Qué se guarda',
   privacy_body:
     'Los resúmenes se leen en memoria y se descartan enseguida. Solo se guardan las compras que agregás. Ni el archivo ni lo que respondió la IA se guardan ni quedan en los logs.',

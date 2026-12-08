@@ -1,4 +1,6 @@
-"""The AiGateway over Anthropic's Messages API (official SDK).
+"""The AiGateway over the Messages API (official Anthropic SDK): Anthropic's own, or the same API
+as Amazon Bedrock serves it (`base_url` set to Bedrock's endpoint, a Bedrock API key as the
+bearer token). On Bedrock, AWS runs the model and Anthropic never sees the request.
 
 Only features eligible for Zero Data Retention are used: plain Messages requests with the
 statement inline (never the Files API, Message Batches or message threads), and structured
@@ -82,17 +84,23 @@ def _usage(message: Any) -> Usage:
     return Usage(input_tokens=usage.input_tokens + cached, output_tokens=usage.output_tokens)
 
 
+_CHECK_PROMPT = "Reply with OK."
+
+
 class AnthropicGateway:
     """Implements AiGateway. One SDK client per request, since each person brings their own key.
-    `transport` and `max_retries` let tests replace the network."""
+    `base_url` points it at another host of the Messages API (Bedrock); `transport` and
+    `max_retries` let tests replace the network."""
 
     def __init__(
         self,
         logger: Logger,
+        base_url: str | None = None,
         transport: httpx2.AsyncBaseTransport | None = None,
         max_retries: int = 2,
     ) -> None:
         self._logger = logger
+        self._base_url = base_url
         self._transport = transport
         self._max_retries = max_retries
 
@@ -100,6 +108,7 @@ class AnthropicGateway:
         http_client = httpx2.AsyncClient(transport=self._transport) if self._transport else None
         return anthropic.AsyncAnthropic(
             api_key=call.api_key,
+            base_url=self._base_url,
             timeout=_TIMEOUT_SECONDS,
             max_retries=self._max_retries,
             http_client=http_client,
@@ -142,11 +151,20 @@ class AnthropicGateway:
             )
 
     async def check(self, call: AiCall) -> None:
-        """Look the model up with the key: no data sent, no tokens spent."""
+        """Whether the key can use the model, without sending any of the person's data. Anthropic
+        looks the model up (no tokens spent); Bedrock has no Models API, so it gets a one-line
+        message instead (a few tokens)."""
 
         async def _retrieve() -> None:
             async with self._client(call) as client:
-                await client.models.retrieve(call.model)
+                if self._base_url is None:
+                    await client.models.retrieve(call.model)
+                    return
+                await client.messages.create(
+                    model=call.model,
+                    max_tokens=16,
+                    messages=[{"role": "user", "content": _CHECK_PROMPT}],
+                )
 
         await self._guarded(_retrieve)
 

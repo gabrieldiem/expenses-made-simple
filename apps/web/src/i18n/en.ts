@@ -321,6 +321,19 @@ export const en = {
     'This server’s key isn’t marked as having Zero Data Retention. Save your own key to read statements.',
   zdr_not_required: 'This server doesn’t require Zero Data Retention.',
   zdr_link: 'What Zero Data Retention covers',
+  ai_runs_on: 'Through {provider}, on the key below.',
+  ai_runs_on_bedrock:
+    'Through {provider}: AWS runs the model, and Anthropic never sees what’s sent.',
+  zdr_title_bedrock: 'No data retention',
+  zdr_body_bedrock:
+    'Statements only go to Bedrock when the AWS account behind the key keeps nothing: its Bedrock data retention set to “No data retention”. This app can’t check that setting, so confirm it here.',
+  zdr_confirm_bedrock: 'My AWS account’s Bedrock data retention is “No data retention”',
+  zdr_missing_bedrock:
+    'Statements won’t be read until “No data retention” is confirmed. CSV and Excel files with known columns still import.',
+  zdr_server_ok_bedrock: 'This server’s Bedrock account is set to “No data retention”.',
+  zdr_server_missing_bedrock:
+    'This server’s Bedrock account isn’t marked as “No data retention” (BEDROCK_NO_DATA_RETENTION). Statements won’t be read until it is.',
+  zdr_link_bedrock: 'Bedrock data retention',
   privacy_title: 'What’s kept',
   privacy_body:
     'Statements are read in memory and dropped right after. Only the purchases you add are saved. Neither the file nor what the AI answered is stored or logged.',

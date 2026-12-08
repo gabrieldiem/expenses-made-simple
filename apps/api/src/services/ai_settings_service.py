@@ -1,5 +1,6 @@
-"""A person's AI setup: threshold, API key and Zero Data Retention. The model isn't a choice:
-every call uses the one in settings (ai.model), which must be in resources/ai_providers.json."""
+"""A person's AI setup: threshold, API key and Zero Data Retention. Neither the provider nor the
+model is a choice: the server runs one provider (settings ai.provider), and every call uses its
+one model in resources/ai_providers.json (Claude Haiku 5.5)."""
 
 from dataclasses import dataclass
 
@@ -27,7 +28,9 @@ class AiDefaults:
     reading_max_tokens: int
     merchant_max_tokens: int
     server_keys: dict[str, str]
-    server_key_has_zdr: bool
+    # Per provider: the operator says the server's key retains nothing (Anthropic ZDR, or
+    # Bedrock's "No data retention").
+    server_key_has_zdr: dict[str, bool]
 
 
 @dataclass(frozen=True, slots=True)
@@ -87,29 +90,35 @@ class AiSettingsService:
         )
 
     def _own_key(self, row: AiSettings) -> str | None:
-        return self._box.open(row.api_key_encrypted) if row.api_key_encrypted else None
+        """Their key, if they saved one for the provider this server runs now: an Anthropic key
+        is never sent to Bedrock, nor the other way round."""
+        if not row.api_key_encrypted or row.provider != self._defaults.provider:
+            return None
+        return self._box.open(row.api_key_encrypted)
 
     def _source(self, row: AiSettings) -> str:
         if self._own_key(row):
             return "yours"
-        return "server" if self._defaults.server_keys.get(row.provider) else "none"
+        return "server" if self._defaults.server_keys.get(self._defaults.provider) else "none"
 
     def _zdr_ok(self, row: AiSettings, source: str) -> bool:
         if not self._defaults.require_zdr:
             return True
         if source == "server":
-            return self._defaults.server_key_has_zdr
+            return self._defaults.server_key_has_zdr.get(self._defaults.provider, False)
         return bool(row.zdr_confirmed)
 
     def _view(self, row: AiSettings) -> AiView:
         source = self._source(row)
         return AiView(
-            provider=row.provider,
+            provider=self._defaults.provider,
             model=self._defaults.model,
             ask_below=row.ask_below,
             key_source=source,
             key_hint=row.api_key_hint if source == "yours" else None,
-            key_unreadable=bool(row.api_key_encrypted) and self._own_key(row) is None,
+            key_unreadable=row.provider == self._defaults.provider
+            and bool(row.api_key_encrypted)
+            and self._own_key(row) is None,
             zdr_confirmed=bool(row.zdr_confirmed),
             zdr_required=self._defaults.require_zdr,
             zdr_ok=self._zdr_ok(row, source),
@@ -136,6 +145,7 @@ class AiSettingsService:
         """Seal and store their key. A new key may belong to another organization, so the ZDR
         confirmation starts over."""
         row = await self._row(user)
+        row.provider = self._defaults.provider
         row.api_key_encrypted = self._box.seal(api_key.strip())
         row.api_key_hint = key_hint(api_key.strip())
         row.zdr_confirmed = False
@@ -149,7 +159,7 @@ class AiSettingsService:
 
     async def _resolve(self, user: User) -> tuple[AiSettings, str, str]:
         row = await self._row(user)
-        api_key = self._own_key(row) or self._defaults.server_keys.get(row.provider)
+        api_key = self._own_key(row) or self._defaults.server_keys.get(self._defaults.provider)
         if not api_key:
             raise AiNotConfigured(str(user.id))
         return row, api_key, self._source(row)
@@ -160,10 +170,10 @@ class AiSettingsService:
         row, api_key, source = await self._resolve(user)
         if not self._zdr_ok(row, source):
             raise AiZdrUnconfirmed(str(user.id))
-        gateway = self._gateways.get(row.provider)
+        gateway = self._gateways.get(self._defaults.provider)
         if gateway is None:
-            raise UnknownProvider(row.provider)
-        model = find_provider(row.provider).model(self._defaults.model)
+            raise UnknownProvider(self._defaults.provider)
+        model = find_provider(self._defaults.provider).model
         d = self._defaults
         return AiSetup(
             gateway=gateway,
@@ -177,9 +187,9 @@ class AiSettingsService:
     async def check(self, user: User) -> None:
         """Ask the provider whether the key works with the model. Sends no data, so it doesn't
         need ZDR."""
-        row, api_key, _ = await self._resolve(user)
-        gateway = self._gateways.get(row.provider)
+        _, api_key, _ = await self._resolve(user)
+        gateway = self._gateways.get(self._defaults.provider)
         if gateway is None:
-            raise UnknownProvider(row.provider)
+            raise UnknownProvider(self._defaults.provider)
         d = self._defaults
         await gateway.check(AiCall(api_key, d.model, 1, _READING_EFFORT))
