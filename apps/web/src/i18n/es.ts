@@ -296,7 +296,7 @@ export const es: Messages = {
   set_rates_help: 'Un mes sin cotización usa la del mes más cercano que tenga.',
   set_ai: 'Modelo de IA',
   set_ai_sub:
-    'El único modelo que lee los resúmenes y reconoce los comercios, y cómo lo usa este servidor.',
+    'El modelo que lee los resúmenes y reconoce los comercios, y cómo lo usa este servidor.',
   set_key: 'Clave de API',
   set_key_show: 'Ver',
   set_key_hide: 'Ocultar',
@@ -361,6 +361,11 @@ export const es: Messages = {
     'No se va a leer ningún resumen hasta que el proyecto esté marcado como que no guarda nada. Los CSV y Excel con columnas conocidas se importan igual.',
   zdr_confirm_vertex: 'Mi proyecto de Google Cloud no guarda nada',
   zdr_link_vertex: 'Google Cloud y la retención cero de datos',
+  ai_model_pick: 'Modelo',
+  ai_model_pick_note:
+    'El modelo que lee tus resúmenes y adivina los comercios. Lo que elijas es solo para vos.',
+  ai_model_text_only:
+    'Solo lee texto: funcionan los PDF con texto y las exportaciones del banco, no los escaneos ni las fotos.',
   privacy_title: 'Qué se guarda',
   privacy_body:
     'Los resúmenes se leen en memoria y se descartan enseguida. Solo se guardan las compras que agregás. Ni el archivo ni lo que respondió la IA se guardan ni quedan en los logs.',
@@ -459,5 +464,8 @@ export const es: Messages = {
   err_merchant_not_found: 'Ese comercio ya no está.',
   err_ai_keys_not_used:
     'Este servidor se conecta solo a su proveedor de IA: no hay ninguna clave para guardar.',
+  err_unknown_model: 'Este servidor no ofrece ese modelo.',
+  err_model_reads_text_only:
+    'El modelo que elegiste solo lee texto, y esto es un escaneo o una foto. Elegí otro modelo en Ajustes → IA, o importá el PDF o la exportación que te da el banco.',
   err_load: 'No se pudo cargar.',
 };

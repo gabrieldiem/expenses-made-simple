@@ -67,9 +67,9 @@ async def choose(
     user: User = Depends(get_current_user),
     ai: AiSettingsService = Depends(get_ai_settings_service),
 ) -> AiSettingsResponse:
-    """Set when to ask you, and say whether your key's Anthropic organization has Zero Data
-    Retention. The model isn't a choice: every call uses Claude Haiku."""
-    return _settings(await ai.choose(user, body.ask_below, body.zdr_confirmed))
+    """Pick a model the server's provider offers, set when to ask you, and say whether your
+    key's organization retains nothing."""
+    return _settings(await ai.choose(user, body.ask_below, body.zdr_confirmed, body.model))
 
 
 @router.put("/key", response_model=AiSettingsResponse, responses=error_responses(401, 422))
@@ -163,9 +163,11 @@ async def remove_rule(
 async def usage(
     user: User = Depends(get_current_user),
     usages: UsageService = Depends(get_usage_service),
+    ai: AiSettingsService = Depends(get_ai_settings_service),
 ) -> UsageResponse:
-    """What the AI cost you: tokens and US dollars, this month, all time and by month."""
-    model = find_provider(settings.ai_provider).model
+    """What the AI cost you: tokens and US dollars, this month, all time and by month. The
+    prices shown are your model's."""
+    model = find_provider(settings.ai_provider).model((await ai.view(user)).model)
     summary = await usages.summary(user, model)
     return UsageResponse(
         model=model.id,

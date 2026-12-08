@@ -1,4 +1,4 @@
-"""ai_settings: a person's AI provider, threshold and (encrypted) API key."""
+"""ai_settings: a person's AI provider, model, threshold and (encrypted) API key."""
 
 # astroid mis-infers `Mapped` as unsubscriptable for these modules in a full-package run
 # (not when linted alone). Typing is checked by mypy.
@@ -14,8 +14,7 @@ from db.base import Base
 
 
 class AiSettings(Base):  # pylint: disable=too-few-public-methods
-    """One row per person who changed anything; everyone else gets the settings.json defaults.
-    The model isn't a choice: it's the one in resources/ai_providers.json."""
+    """One row per person who changed anything; everyone else gets the settings.json defaults."""
 
     __tablename__ = "ai_settings"
 
@@ -24,6 +23,8 @@ class AiSettings(Base):  # pylint: disable=too-few-public-methods
     )
     provider: Mapped[str] = mapped_column(String(20))
     ask_below: Mapped[int] = mapped_column(SmallInteger)
+    # The model they picked; null, or one the server's provider doesn't offer, means its default.
+    model: Mapped[str | None] = mapped_column(String(80))
     # Fernet token (services/secret_box.py). Never returned; only the last four characters are.
     api_key_encrypted: Mapped[str | None] = mapped_column(Text)
     api_key_hint: Mapped[str | None] = mapped_column(String(8))

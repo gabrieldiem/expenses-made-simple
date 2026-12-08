@@ -24,10 +24,11 @@ class AiSettingsResponse(BaseModel):
 
 
 class AiChoicesRequest(BaseModel):
-    """The threshold, and whether your key's Anthropic organization has Zero Data Retention.
-    Anything else (like a model) is refused."""
+    """The model (one the server's provider offers), the threshold, and whether your key's
+    organization retains nothing. Anything else is refused."""
 
     model_config = ConfigDict(extra="forbid")
+    model: Annotated[str, StringConstraints(max_length=80)] | None = None
 
     ask_below: int | None = Field(default=None, ge=0, le=100)
     zdr_confirmed: bool | None = None

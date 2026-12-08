@@ -95,9 +95,11 @@ class Settings:
     money_currencies: str = "ARS,USD,EUR,BRL"
     money_default_currency: str = "ARS"
 
-    # Who runs the model, and so which model (resources/ai_providers.json): anthropic, bedrock
-    # or vertex for Claude Haiku 5.5, bedrock_kimi for Kimi K2.5 on Bedrock.
+    # Who runs the models (resources/ai_providers.json): anthropic, bedrock or vertex. Bedrock
+    # offers Claude Haiku 5.5, Kimi K2.5 and GLM 5; the others Claude Haiku 5.5 only.
     ai_provider: str = "anthropic"
+    # The model people get until they pick one in Settings; empty for the provider's first.
+    ai_model: str = ""
     # Refuse to send a statement until whoever's key pays has said their Anthropic organization
     # has Zero Data Retention (a contract with Anthropic; the API can't confirm it).
     ai_require_zdr: bool = True
@@ -272,12 +274,14 @@ class Settings:
         """The provider must be one resources/ai_providers.json offers."""
         # pylint: disable=import-outside-toplevel
         from services.catalog import provider
-        from services.errors import UnknownProvider
+        from services.errors import UnknownModel, UnknownProvider
 
         try:
-            provider(self.ai_provider)
-        except UnknownProvider as error:
-            raise ValueError(f"ai.provider isn't offered: {error}") from error
+            offered = provider(self.ai_provider)
+            if self.ai_model:
+                offered.model(self.ai_model)
+        except (UnknownProvider, UnknownModel) as error:
+            raise ValueError(f"ai.provider / ai.model aren't offered: {error}") from error
         if not re.fullmatch(r"[a-z]{2}(-[a-z]+)+-\d", self.bedrock_region):
             raise ValueError("BEDROCK_REGION must be an AWS region like us-east-1")
         if self.vertex_location not in VERTEX_LOCATIONS:

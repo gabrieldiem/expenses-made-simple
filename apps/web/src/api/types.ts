@@ -32,14 +32,17 @@ export type Pricing = {
   long_input_per_mtok: string;
   long_output_per_mtok: string;
 };
-export type AiModel = { id: string; label: string; prices: Pricing };
+/** `vision`: it reads pictures (scans, photos); without it, only PDFs with text and exports. */
+export type AiModel = { id: string; label: string; vision: boolean; prices: Pricing };
 export type AiProvider = {
   id: string;
   name: string;
   key_hint: string;
   /** False when the server signs in on its own (Google Cloud): no key box in Settings. */
   takes_keys: boolean;
-  model: AiModel;
+  /** What a person can pick from; the first is the default unless `default_model` says. */
+  models: AiModel[];
+  default_model: string;
   server_key: boolean;
   server_key_has_zdr: boolean;
 };
@@ -166,7 +169,7 @@ export type AiSettings = {
   zdr_required: boolean;
   zdr_ok: boolean;
 };
-export type AiChoices = { ask_below?: number; zdr_confirmed?: boolean };
+export type AiChoices = { model?: string; ask_below?: number; zdr_confirmed?: boolean };
 export type UsageTotals = TokenUsage & { calls: number };
 export type AiUsage = {
   model: string;

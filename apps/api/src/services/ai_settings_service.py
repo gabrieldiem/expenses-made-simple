@@ -1,6 +1,6 @@
-"""A person's AI setup: threshold, API key and Zero Data Retention. Neither the provider nor the
-model is a choice: the server runs one provider (settings ai.provider), and every call uses its
-one model in resources/ai_providers.json (Claude Haiku 5.5)."""
+"""A person's AI setup: model, threshold, API key and Zero Data Retention. The provider isn't a
+choice: the server runs one (settings ai.provider). The model is, among the ones that provider
+offers in resources/ai_providers.json."""
 
 from dataclasses import dataclass
 
@@ -8,9 +8,15 @@ from db.repositories.ai_settings_repository import AiSettingsRepository
 from db.tables.ai_settings import AiSettings
 from db.tables.user import User
 from services.ai_types import AiCall, AiGateway
-from services.catalog import AiModel
+from services.catalog import AiModel, AiProvider
 from services.catalog import provider as find_provider
-from services.errors import AiKeysNotUsed, AiNotConfigured, AiZdrUnconfirmed, UnknownProvider
+from services.errors import (
+    AiKeysNotUsed,
+    AiNotConfigured,
+    AiZdrUnconfirmed,
+    UnknownModel,
+    UnknownProvider,
+)
 from services.secret_box import SecretBox, key_hint
 
 _READING_EFFORT = "low"
@@ -84,17 +90,39 @@ class AiSettingsService:
             user_id=user.id,
             provider=self._defaults.provider,
             ask_below=self._defaults.ask_below,
+            model=None,
             api_key_encrypted=None,
             api_key_hint=None,
             zdr_confirmed=False,
         )
+
+    def _provider(self) -> AiProvider:
+        return find_provider(self._defaults.provider)
+
+    def _model(self, row: AiSettings) -> AiModel:
+        """Their pick, if this server's provider offers it; otherwise the default."""
+        offered = self._provider()
+        for model_id in (row.model, self._defaults.model):
+            if model_id:
+                try:
+                    return offered.model(model_id)
+                except UnknownModel:
+                    continue
+        return offered.models[0]
+
+    def _gateway(self, model: AiModel) -> AiGateway:
+        provider = self._defaults.provider
+        gateway = self._gateways.get(f"{provider}:{model.api}") or self._gateways.get(provider)
+        if gateway is None:
+            raise UnknownProvider(provider)
+        return gateway
 
     def _own_key(self, row: AiSettings) -> str | None:
         """Their key, if they saved one for the provider this server runs now: an Anthropic key
         is never sent to Bedrock, nor the other way round."""
         if not row.api_key_encrypted or row.provider != self._defaults.provider:
             return None
-        if not find_provider(self._defaults.provider).takes_keys:
+        if not self._provider().takes_keys:
             return None
         return self._box.open(row.api_key_encrypted)
 
@@ -114,7 +142,7 @@ class AiSettingsService:
         source = self._source(row)
         return AiView(
             provider=self._defaults.provider,
-            model=self._defaults.model,
+            model=self._model(row).id,
             ask_below=row.ask_below,
             key_source=source,
             key_hint=row.api_key_hint if source == "yours" else None,
@@ -134,9 +162,18 @@ class AiSettingsService:
         """Their confidence threshold."""
         return (await self._row(user)).ask_below
 
-    async def choose(self, user: User, ask_below: int | None, zdr_confirmed: bool | None) -> AiView:
-        """Change the threshold, and say whether their key's organization has ZDR."""
+    async def choose(
+        self,
+        user: User,
+        ask_below: int | None,
+        zdr_confirmed: bool | None,
+        model: str | None = None,
+    ) -> AiView:
+        """Pick a model the provider offers (else UnknownModel), change the threshold, and say
+        whether their key's organization retains nothing."""
         row = await self._row(user)
+        if model is not None:
+            row.model = self._provider().model(model).id
         if ask_below is not None:
             row.ask_below = max(0, min(100, ask_below))
         if zdr_confirmed is not None:
@@ -146,7 +183,7 @@ class AiSettingsService:
     async def save_key(self, user: User, api_key: str) -> AiView:
         """Seal and store their key. A new key may belong to another organization, so the ZDR
         confirmation starts over."""
-        if not find_provider(self._defaults.provider).takes_keys:
+        if not self._provider().takes_keys:
             raise AiKeysNotUsed(self._defaults.provider)
         row = await self._row(user)
         row.provider = self._defaults.provider
@@ -174,13 +211,10 @@ class AiSettingsService:
         row, api_key, source = await self._resolve(user)
         if not self._zdr_ok(row, source):
             raise AiZdrUnconfirmed(str(user.id))
-        gateway = self._gateways.get(self._defaults.provider)
-        if gateway is None:
-            raise UnknownProvider(self._defaults.provider)
-        model = find_provider(self._defaults.provider).model
+        model = self._model(row)
         d = self._defaults
         return AiSetup(
-            gateway=gateway,
+            gateway=self._gateway(model),
             model=model,
             reading=AiCall(api_key, model.id, d.reading_max_tokens, _READING_EFFORT),
             merchant=AiCall(api_key, model.id, d.merchant_max_tokens, _MERCHANT_EFFORT),
@@ -191,9 +225,6 @@ class AiSettingsService:
     async def check(self, user: User) -> None:
         """Ask the provider whether the key works with the model. Sends no data, so it doesn't
         need ZDR."""
-        _, api_key, _ = await self._resolve(user)
-        gateway = self._gateways.get(self._defaults.provider)
-        if gateway is None:
-            raise UnknownProvider(self._defaults.provider)
-        d = self._defaults
-        await gateway.check(AiCall(api_key, d.model, 1, _READING_EFFORT))
+        row, api_key, _ = await self._resolve(user)
+        model = self._model(row)
+        await self._gateway(model).check(AiCall(api_key, model.id, 1, _READING_EFFORT))

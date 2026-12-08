@@ -34,7 +34,8 @@ async def seed_demo(reset: bool) -> str:
 
 async def eval_reading(api_key: str) -> str:
     """Read every eval case with the real prompt, model and parser; report how each did."""
-    model = provider(settings.ai_provider).model
+    offered = provider(settings.ai_provider)
+    model = offered.model(settings.ai_model) if settings.ai_model else offered.models[0]
     call = AiCall(api_key, model.id, settings.ai_reading_max_tokens, "low")
     facts = ProfileFacts(
         "Demo",
@@ -47,7 +48,7 @@ async def eval_reading(api_key: str) -> str:
         ("USD", "EUR", "BRL"),
     )
     system = render(reading_prompt(facts))
-    gateway = ai_gateways[settings.ai_provider]
+    gateway = ai_gateways[f"{settings.ai_provider}:{model.api}"]
     lines, total_cost = [
         f"{'case':<24} recall  precision  descriptors  tokens in/out   US$"
     ], Decimal(0)

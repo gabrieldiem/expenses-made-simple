@@ -209,6 +209,10 @@
   border-radius: var(--radius-sm);
   background: var(--surface-2);
 }
+.model > div {
+  min-width: 0;
+}
+
 .model > svg {
   flex: none;
   width: 20px;
@@ -319,4 +323,14 @@
   min-width: 2px;
   border-radius: 0 4px 4px 0;
   background: var(--accent);
+}
+
+.modelPick {
+  width: auto;
+  max-width: 100%;
+  margin: 8px 0 2px;
+}
+
+.textOnly {
+  color: var(--warn) !important;
 }

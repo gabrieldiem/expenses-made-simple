@@ -8,6 +8,7 @@
   },
   "ai": {
     "provider": "anthropic",
+    "model": "",
     "require_zdr": true,
     "ask_below": 90,
     "max_file_mb": 20,

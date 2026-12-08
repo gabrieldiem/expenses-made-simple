@@ -434,7 +434,8 @@ function Failed({ item }: { item: StatementImport }) {
   const { t } = useI18n();
   const navigate = useNavigate();
   const discard = useDiscardImport();
-  const aiProblem = item.error_code?.startsWith('ai_');
+  const aiProblem =
+    item.error_code?.startsWith('ai_') || item.error_code === 'model_reads_text_only';
   const file = heldFile(item.id);
   if (file && PASSWORD_CODES.includes(item.error_code ?? '')) {
     return <PasswordForm item={item} file={file} />;

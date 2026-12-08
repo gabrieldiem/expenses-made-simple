@@ -62,10 +62,11 @@ class FakeGateway:
 
 @pytest.fixture
 def ai(db_session) -> FakeGateway:
-    """The provider every request and import talks to. Imports are read before the upload
-    answers, in the test's own transaction, and kept in a store of their own."""
+    """The provider every request and import talks to, whichever the server runs. Imports are
+    read before the upload answers, in the test's own transaction, and kept in a store of their
+    own."""
     gateway = FakeGateway(store=PendingImports(utc_now, timedelta(minutes=60), 5))
-    gateways = {"anthropic": gateway}
+    gateways = {provider: gateway for provider in ("anthropic", "bedrock", "vertex")}
 
     @asynccontextmanager
     async def _test_session():

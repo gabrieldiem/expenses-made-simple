@@ -156,3 +156,7 @@ class InvalidEmoji(DomainError):
 
 class AiKeysNotUsed(DomainError):
     """This server signs in to its AI provider on its own (Google Cloud): there's no key to save."""
+
+
+class ModelReadsTextOnly(DomainError):
+    """The chosen model can't look at pictures, and this file is a scan or a photo."""

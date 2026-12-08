@@ -15,7 +15,7 @@ const CODE_MESSAGES: Record<string, MessageKey> = {
   import_not_ready: 'err_import_not_ready',
   file_too_large: 'err_file_too_large',
   file_not_supported: 'err_file_not_supported',
-  unknown_model: 'err_generic',
+  unknown_model: 'err_unknown_model',
   ai_not_configured: 'err_ai_not_configured',
   ai_key_rejected: 'err_ai_key_rejected',
   ai_busy: 'err_ai_busy',
@@ -33,6 +33,7 @@ const CODE_MESSAGES: Record<string, MessageKey> = {
   image_not_supported: 'err_image_not_supported',
   invalid_emoji: 'err_invalid_emoji',
   ai_keys_not_used: 'err_ai_keys_not_used',
+  model_reads_text_only: 'err_model_reads_text_only',
   merchant_not_found: 'err_merchant_not_found',
   unexpected: 'err_generic',
 };

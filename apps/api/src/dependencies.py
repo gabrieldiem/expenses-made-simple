@@ -71,16 +71,17 @@ session_tokens = SessionTokens(settings.session_secret)
 secret_box = SecretBox(settings.encryption_secret)
 # One gateway per provider this server can call. A new provider is a new entry here plus its
 # models in resources/ai_providers.json.
+# Keyed "provider:api": a model's `api` picks the gateway that speaks it.
 ai_gateways: dict[str, AiGateway] = {
-    "anthropic": AnthropicGateway(logger),
-    "bedrock": AnthropicGateway(
-        logger, base_url=provider("bedrock").endpoint.format(region=settings.bedrock_region)
+    "anthropic:anthropic": AnthropicGateway(logger),
+    "bedrock:anthropic": AnthropicGateway(
+        logger, base_url=provider("bedrock").endpoint("anthropic", settings.bedrock_region)
     ),
-    # Kimi K2.5, an open-weight model AWS runs, over Bedrock's OpenAI-style endpoint.
-    "bedrock_kimi": ChatCompletionsGateway(
-        logger, base_url=provider("bedrock_kimi").endpoint.format(region=settings.bedrock_region)
+    # Kimi K2.5 and GLM 5, open-weight models AWS runs, over Bedrock's OpenAI-style endpoint.
+    "bedrock:chat": ChatCompletionsGateway(
+        logger, base_url=provider("bedrock").endpoint("chat", settings.bedrock_region)
     ),
-    "vertex": AnthropicGateway(
+    "vertex:anthropic": AnthropicGateway(
         logger,
         vertex=VertexTarget(
             settings.vertex_project_id, settings.vertex_location, settings.google_credentials
@@ -218,14 +219,13 @@ def ai_defaults() -> AiDefaults:
     keys = {
         "anthropic": settings.anthropic_api_key,
         "bedrock": settings.bedrock_api_key,
-        "bedrock_kimi": settings.bedrock_api_key,
         "vertex": (
             GOOGLE_CREDENTIALS if settings.vertex_project_id and settings.google_credentials else ""
         ),
     }
     return AiDefaults(
         provider=settings.ai_provider,
-        model=provider(settings.ai_provider).model.id,
+        model=settings.ai_model or provider(settings.ai_provider).models[0].id,
         require_zdr=settings.ai_require_zdr,
         ask_below=settings.ai_ask_below,
         reading_max_tokens=settings.ai_reading_max_tokens,
@@ -234,7 +234,6 @@ def ai_defaults() -> AiDefaults:
         server_key_has_zdr={
             "anthropic": settings.anthropic_key_has_zdr,
             "bedrock": settings.bedrock_no_data_retention,
-            "bedrock_kimi": settings.bedrock_no_data_retention,
             "vertex": settings.vertex_no_data_retention,
         },
     )

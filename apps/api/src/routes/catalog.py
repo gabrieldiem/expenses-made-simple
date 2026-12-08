@@ -31,7 +31,8 @@ async def catalog(settings: Settings = Depends(get_settings)) -> CatalogResponse
                 name=p.name,
                 key_hint=p.key_hint,
                 takes_keys=p.takes_keys,
-                model=_model(p.model),
+                models=[_model(m) for m in p.models],
+                default_model=defaults.model,
                 server_key=p.id in defaults.server_keys,
                 server_key_has_zdr=p.id in defaults.server_keys
                 and defaults.server_key_has_zdr.get(p.id, False),
@@ -49,6 +50,7 @@ def _model(model: AiModel) -> AiModelResponse:
     return AiModelResponse(
         id=model.id,
         label=model.label,
+        vision=model.vision,
         prices=PricingResponse(
             input_per_mtok=money_text(p.input_per_mtok),
             output_per_mtok=money_text(p.output_per_mtok),

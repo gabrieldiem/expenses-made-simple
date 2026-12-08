@@ -21,10 +21,11 @@ class PricingResponse(BaseModel):
 
 
 class AiModelResponse(BaseModel):
-    """The model this server uses: the only one."""
+    """A model people can pick, and whether it reads pictures (scans, photos)."""
 
     id: str
     label: str
+    vision: bool
     prices: PricingResponse
 
 
@@ -35,7 +36,8 @@ class AiProviderResponse(BaseModel):
     name: str
     key_hint: str
     takes_keys: bool
-    model: AiModelResponse
+    models: list[AiModelResponse]
+    default_model: str
     server_key: bool
     server_key_has_zdr: bool
 

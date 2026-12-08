@@ -328,7 +328,9 @@ function AiCard({ ai, catalog }: { ai: AiSettings; catalog: Catalog }) {
   const check = useCheckAi();
   const [ask, setAsk] = useState(ai.ask_below);
   const provider = catalog.providers.find((p) => p.id === ai.provider) ?? catalog.providers[0];
-  if (!provider) return null;
+  const model = provider?.models.find((m) => m.id === ai.model) ?? provider?.models[0];
+  if (!provider || !model) return null;
+  const choice = provider.models.length > 1;
   const keyStatus: MessageKey = !provider.takes_keys
     ? ai.key_source === 'server'
       ? 'key_signed_in'
@@ -345,14 +347,29 @@ function AiCard({ ai, catalog }: { ai: AiSettings; catalog: Catalog }) {
       <div className={styles.model}>
         <Sparkles aria-hidden="true" />
         <div>
-          <b>{provider.model.label}</b>
-          <span className={styles.only}>{t('ai_model_only')}</span>
-          <p>{t('ai_model_note')}</p>
+          <b>{model.label}</b>
+          {!choice && <span className={styles.only}>{t('ai_model_only')}</span>}
+          <p>{t(choice ? 'ai_model_pick_note' : 'ai_model_note')}</p>
+          {choice && (
+            <select
+              className={cx(ui.input, styles.modelPick)}
+              aria-label={t('ai_model_pick')}
+              value={model.id}
+              onChange={(event) => choose.mutate({ model: event.target.value })}
+            >
+              {provider.models.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.label}
+                </option>
+              ))}
+            </select>
+          )}
+          {!model.vision && <p className={styles.textOnly}>{t('ai_model_text_only')}</p>}
           <p>{t(forProvider('ai_runs_on', provider.id), { provider: provider.name })}</p>
           <p className={styles.help}>
             {t('ai_price', {
-              input: usdAmount(provider.model.prices.input_per_mtok, numbers),
-              output: usdAmount(provider.model.prices.output_per_mtok, numbers),
+              input: usdAmount(model.prices.input_per_mtok, numbers),
+              output: usdAmount(model.prices.output_per_mtok, numbers),
             })}
           </p>
         </div>

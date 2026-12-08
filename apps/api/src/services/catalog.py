@@ -6,7 +6,7 @@ from decimal import Decimal
 from functools import cache
 from pathlib import Path
 
-from services.errors import UnknownCategory, UnknownProvider
+from services.errors import UnknownCategory, UnknownModel, UnknownProvider
 
 _RESOURCES = Path(__file__).resolve().parent.parent / "resources"
 UNSORTED = "unsorted"
@@ -45,26 +45,40 @@ class Pricing:
 
 @dataclass(frozen=True, slots=True)
 class AiModel:
-    """The model this server uses for a provider, and what it costs."""
+    """A model a provider offers: how to call it (`api`: anthropic or chat), whether it reads
+    pictures, and what it costs."""
 
     id: str
     label: str
+    api: str
+    vision: bool
     prices: Pricing
 
 
 @dataclass(frozen=True, slots=True)
 class AiProvider:
-    """A provider and the one model this server uses through it (Claude Haiku 5.5, under the
-    provider's own id and price). `endpoint` is the Messages API base URL when it isn't
-    Anthropic's, with `{region}` filled in from the environment."""
+    """A provider and the models a person can pick from it, the first being the default.
+    `endpoints` maps each api to its base URL when it isn't the SDK's own, with `{region}`
+    filled in from the environment."""
 
     id: str
     name: str
     key_hint: str
     # False when the server signs in on its own (Google credentials): no key in Settings.
     takes_keys: bool
-    endpoint: str
-    model: AiModel
+    endpoints: dict[str, str]
+    models: tuple[AiModel, ...]
+
+    def model(self, model_id: str) -> AiModel:
+        """The model with this id, or UnknownModel."""
+        for model in self.models:
+            if model.id == model_id:
+                return model
+        raise UnknownModel(model_id)
+
+    def endpoint(self, api: str, region: str) -> str:
+        """The base URL for an api; empty for the SDK's own."""
+        return self.endpoints.get(api, "").format(region=region)
 
 
 def _read(name: str) -> dict:
@@ -105,8 +119,8 @@ def load_providers() -> tuple[AiProvider, ...]:
             name=item["name"],
             key_hint=item["key_hint"],
             takes_keys=bool(item["takes_keys"]),
-            endpoint=item["endpoint"],
-            model=_model(item["model"]),
+            endpoints=dict(item["endpoints"]),
+            models=tuple(_model(m) for m in item["models"]),
         )
         for item in _read("ai_providers.json")["providers"]
     )
@@ -117,6 +131,8 @@ def _model(item: dict) -> AiModel:
     return AiModel(
         id=item["id"],
         label=item["label"],
+        api=item["api"],
+        vision=bool(item["vision"]),
         prices=Pricing(
             input_per_mtok=Decimal(prices["input_per_mtok"]),
             output_per_mtok=Decimal(prices["output_per_mtok"]),

@@ -288,7 +288,7 @@ export const en = {
   set_rates_help: 'A month without a rate uses the closest month that has one.',
   set_ai: 'AI model',
   set_ai_sub:
-    'The one model that reads statements and works out merchants, and how this server reaches it.',
+    'The model that reads statements and works out merchants, and how this server reaches it.',
   set_key: 'API key',
   set_key_show: 'Show',
   set_key_hide: 'Hide',
@@ -350,6 +350,11 @@ export const en = {
     'Statements won’t be read until the project is marked as keeping nothing. CSV and Excel files with known columns still import.',
   zdr_confirm_vertex: 'My Google Cloud project keeps nothing',
   zdr_link_vertex: 'Google Cloud and zero data retention',
+  ai_model_pick: 'Model',
+  ai_model_pick_note:
+    'The model that reads your statements and guesses merchants. Your pick is yours alone.',
+  ai_model_text_only:
+    'Reads text only: PDFs with text and bank exports work, scans and photos don’t.',
   privacy_title: 'What’s kept',
   privacy_body:
     'Statements are read in memory and dropped right after. Only the purchases you add are saved. Neither the file nor what the AI answered is stored or logged.',
@@ -448,6 +453,9 @@ export const en = {
   err_merchant_not_found: 'That merchant isn’t there anymore.',
   err_ai_keys_not_used:
     'This server signs in to its AI provider on its own: there’s no key to save.',
+  err_unknown_model: 'This server doesn’t offer that model.',
+  err_model_reads_text_only:
+    'The model you picked reads text only, and this is a scan or a photo. Pick another model in Settings → AI, or import the PDF or export your bank gives you.',
   err_load: 'Couldn’t load this.',
 } as const;
 

@@ -233,3 +233,15 @@ async def test_logging_out_forgets_imports_still_waiting(client, me, ai, mid_dec
     await client.post("/api/auth/logout")
     await client.post("/api/auth/dev-login", json={"email": "gabi@example.com"})
     assert (await client.get(f"/api/imports/{item['id']}")).status_code == 404
+
+
+async def test_a_text_only_model_refuses_a_scan_before_sending_it(client, me, ai, monkeypatch):
+    from tests.files import scanned_pdf  # pylint: disable=import-outside-toplevel
+
+    monkeypatch.setattr("dependencies.settings.ai_provider", "bedrock")
+    monkeypatch.setattr("dependencies.settings.bedrock_api_key", "ABSK-server")
+    monkeypatch.setattr("dependencies.settings.bedrock_no_data_retention", True)
+    await client.put("/api/ai", json={"model": "zai.glm-5"})
+    item = await _read(client, ai, data=scanned_pdf())
+    assert (item["status"], item["error_code"]) == ("failed", "model_reads_text_only")
+    assert ai.sources == []

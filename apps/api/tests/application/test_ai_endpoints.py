@@ -6,6 +6,7 @@ from sqlalchemy import select
 from db.tables.ai_settings import AiSettings
 from dependencies import get_ai_gateways
 from main import app
+from tests.application.conftest import FakeGateway
 
 
 async def test_a_saved_key_is_encrypted_only_its_hint_returns_and_it_needs_zdr_again(
@@ -24,13 +25,15 @@ async def test_a_saved_key_is_encrypted_only_its_hint_returns_and_it_needs_zdr_a
     assert (await client.delete("/api/ai/key")).json()["key_source"] == "none"
 
 
-async def test_only_haiku_is_offered_and_no_model_can_be_chosen(client, me, ai):
+async def test_anthropic_offers_only_haiku_and_nothing_else_can_be_picked(client, me, ai):
     catalog = (await client.get("/api/catalog")).json()
     [anthropic] = catalog["providers"]
-    assert anthropic["model"]["id"] == "claude-haiku-5-5" and catalog["require_zdr"] is True
+    assert [m["id"] for m in anthropic["models"]] == ["claude-haiku-5-5"]
+    assert anthropic["default_model"] == "claude-haiku-5-5" and catalog["require_zdr"] is True
     assert (await client.get("/api/ai")).json()["model"] == "claude-haiku-5-5"
-    refused = await client.put("/api/ai", json={"reading_model": "claude-opus-5-5"})
-    assert refused.status_code == 422
+    assert (await client.put("/api/ai", json={"reading_model": "x"})).status_code == 422
+    other = await client.put("/api/ai", json={"model": "claude-opus-5-5"})
+    assert other.json()["detail"]["code"] == "unknown_model"
     await client.post("/api/ai/check")
     assert [call.model for _, call, _ in ai.calls] == ["claude-haiku-5-5"]
 
@@ -125,25 +128,37 @@ async def test_on_google_cloud_the_server_signs_in_and_no_key_can_be_saved(
     monkeypatch.setattr("dependencies.settings.vertex_no_data_retention", True)
     assert (await client.get("/api/ai")).json()["zdr_ok"] is True
     [vertex] = (await client.get("/api/catalog")).json()["providers"]
-    assert (vertex["takes_keys"], vertex["model"]["id"]) == (False, "claude-haiku-5-5")
+    assert (vertex["takes_keys"], vertex["models"][0]["id"]) == (False, "claude-haiku-5-5")
 
 
-async def test_kimi_on_bedrock_uses_the_bedrock_key_and_its_no_retention_switch(
+async def test_on_bedrock_a_person_picks_haiku_kimi_or_glm_and_calls_go_to_its_gateway(
     client, me, ai, monkeypatch
 ):
-    monkeypatch.setattr("dependencies.settings.ai_provider", "bedrock_kimi")
+    monkeypatch.setattr("dependencies.settings.ai_provider", "bedrock")
     monkeypatch.setattr("dependencies.settings.bedrock_api_key", "ABSK-server")
+    monkeypatch.setattr("dependencies.settings.bedrock_no_data_retention", True)
+    [bedrock] = (await client.get("/api/catalog")).json()["providers"]
+    assert [(m["label"], m["vision"]) for m in bedrock["models"]] == [
+        ("Claude Haiku 5.5", True),
+        ("Kimi K2.5", True),
+        ("GLM 5", False),
+    ]
     view = (await client.get("/api/ai")).json()
     assert (view["model"], view["key_source"], view["zdr_ok"]) == (
-        "moonshotai.kimi-k2.5",
+        "anthropic.claude-haiku-5-5",
         "server",
-        False,
+        True,
     )
-    monkeypatch.setattr("dependencies.settings.bedrock_no_data_retention", True)
-    assert (await client.get("/api/ai")).json()["zdr_ok"] is True
-    [kimi] = (await client.get("/api/catalog")).json()["providers"]
-    assert (kimi["name"], kimi["model"]["label"]) == ("Amazon Bedrock", "Kimi K2.5")
-    monkeypatch.setitem(app.dependency_overrides, get_ai_gateways, lambda: {"bedrock_kimi": ai})
+    picked = await client.put("/api/ai", json={"model": "moonshotai.kimi-k2.5"})
+    assert picked.json()["model"] == "moonshotai.kimi-k2.5"
+    assert (await client.put("/api/ai", json={"model": "claude-haiku-5-5"})).status_code == 422
+    chat, messages = FakeGateway(), FakeGateway()
+    gateways = {"bedrock:chat": chat, "bedrock:anthropic": messages}
+    monkeypatch.setitem(app.dependency_overrides, get_ai_gateways, lambda: gateways)
     assert (await client.post("/api/ai/check")).status_code == 204
-    [(_, call, _)] = [c for c in ai.calls if c[0] == "check"]
-    assert (call.api_key, call.model) == ("ABSK-server", "moonshotai.kimi-k2.5")
+    assert [(c.api_key, c.model) for _, c, _ in chat.calls] == [
+        ("ABSK-server", "moonshotai.kimi-k2.5")
+    ]
+    assert messages.calls == []
+    usage = (await client.get("/api/ai/usage")).json()
+    assert (usage["model_label"], float(usage["input_per_mtok"])) == ("Kimi K2.5", 0.60)
