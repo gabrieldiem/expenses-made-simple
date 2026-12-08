@@ -295,7 +295,8 @@ export const es: Messages = {
   set_rates: '{currency} por dólar, por mes',
   set_rates_help: 'Un mes sin cotización usa la del mes más cercano que tenga.',
   set_ai: 'Modelo de IA',
-  set_ai_sub: 'Claude Haiku 5.5 lee los resúmenes y reconoce los comercios, con tu propia clave.',
+  set_ai_sub:
+    'El único modelo que lee los resúmenes y reconoce los comercios, y cómo lo usa este servidor.',
   set_key: 'Clave de API',
   set_key_show: 'Ver',
   set_key_hide: 'Ocultar',
@@ -331,7 +332,7 @@ export const es: Messages = {
   zdr_link: 'Qué cubre la retención cero de datos',
   ai_runs_on: 'A través de {provider}, con la clave de abajo.',
   ai_runs_on_bedrock:
-    'A través de {provider}: AWS corre el modelo, y Anthropic nunca ve lo que se envía.',
+    'A través de {provider}: AWS corre el modelo, y quien lo creó nunca ve lo que se envía.',
   zdr_title_bedrock: 'Sin retención de datos',
   zdr_body_bedrock:
     'Los resúmenes solo van a Bedrock cuando la cuenta de AWS de la clave no guarda nada: su retención de datos de Bedrock en “No data retention”. Esta app no puede verificar esa opción, así que confirmalo acá.',

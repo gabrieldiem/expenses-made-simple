@@ -32,7 +32,7 @@ from services.errors import (
     AiUnavailable,
     StatementUnreadable,
 )
-from services.prompts import descriptors_message
+from services.prompts import descriptors_message, merchant_guess_schema
 
 _TIMEOUT_SECONDS = 180.0
 _READ_INSTRUCTION = "Copy every charge on this statement into the table."
@@ -51,27 +51,6 @@ def _source_block(source: Document | str) -> dict[str, Any]:
     return {
         "type": kind,
         "source": {"type": "base64", "media_type": source.media_type, "data": data},
-    }
-
-
-def _guess_schema(categories: list[str]) -> dict[str, Any]:
-    guess = {
-        "type": "object",
-        "properties": {
-            "descriptor": {"type": "string"},
-            "merchant": {"type": "string"},
-            "category": {"type": "string", "enum": categories},
-            "confidence": {"type": "integer"},
-            "reason": {"type": "string"},
-        },
-        "required": ["descriptor", "merchant", "category", "confidence", "reason"],
-        "additionalProperties": False,
-    }
-    return {
-        "type": "object",
-        "properties": {"guesses": {"type": "array", "items": guess}},
-        "required": ["guesses"],
-        "additionalProperties": False,
     }
 
 
@@ -232,7 +211,9 @@ class AnthropicGateway:
         self, call: AiCall, system: str, descriptors: list[str], categories: list[str]
     ) -> Reply[list[MerchantGuess]]:
         """One structured guess per descriptor."""
-        output_format = {"format": {"type": "json_schema", "schema": _guess_schema(categories)}}
+        output_format = {
+            "format": {"type": "json_schema", "schema": merchant_guess_schema(categories)}
+        }
         message = await self._guarded(
             lambda: self._create(
                 call,

@@ -6,6 +6,7 @@ people see is exactly what the model gets.
 """
 
 from dataclasses import dataclass
+from typing import Any
 
 from services.catalog import category_ids
 
@@ -167,3 +168,26 @@ def merchant_prompt(
 def descriptors_message(descriptors: list[str]) -> str:
     """The user turn of the merchant request."""
     return "Descriptors:\n" + "\n".join(f"- {d}" for d in descriptors)
+
+
+def merchant_guess_schema(categories: list[str]) -> dict[str, Any]:
+    """The JSON the merchant model must answer with: one guess per descriptor, its category one
+    of `categories`. Part of what the model is told, so it lives with the prompts."""
+    guess = {
+        "type": "object",
+        "properties": {
+            "descriptor": {"type": "string"},
+            "merchant": {"type": "string"},
+            "category": {"type": "string", "enum": categories},
+            "confidence": {"type": "integer"},
+            "reason": {"type": "string"},
+        },
+        "required": ["descriptor", "merchant", "category", "confidence", "reason"],
+        "additionalProperties": False,
+    }
+    return {
+        "type": "object",
+        "properties": {"guesses": {"type": "array", "items": guess}},
+        "required": ["guesses"],
+        "additionalProperties": False,
+    }

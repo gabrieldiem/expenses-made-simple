@@ -95,8 +95,8 @@ class Settings:
     money_currencies: str = "ARS,USD,EUR,BRL"
     money_default_currency: str = "ARS"
 
-    # Who runs the model: anthropic or bedrock (resources/ai_providers.json). Each offers only
-    # Claude Haiku 5.5.
+    # Who runs the model, and so which model (resources/ai_providers.json): anthropic, bedrock
+    # or vertex for Claude Haiku 5.5, bedrock_kimi for Kimi K2.5 on Bedrock.
     ai_provider: str = "anthropic"
     # Refuse to send a statement until whoever's key pays has said their Anthropic organization
     # has Zero Data Retention (a contract with Anthropic; the API can't confirm it).

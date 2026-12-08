@@ -37,6 +37,24 @@
       }
     },
     {
+      "id": "bedrock_kimi",
+      "name": "Amazon Bedrock",
+      "key_hint": "ABSK…",
+      "takes_keys": true,
+      "endpoint": "https://bedrock-mantle.{region}.api.aws/v1",
+      "model": {
+        "id": "moonshotai.kimi-k2.5",
+        "label": "Kimi K2.5",
+        "prices": {
+          "input_per_mtok": "0.60",
+          "output_per_mtok": "3.00",
+          "long_context_tokens": 1000000,
+          "long_input_per_mtok": "0.60",
+          "long_output_per_mtok": "3.00"
+        }
+      }
+    },
+    {
       "id": "vertex",
       "name": "Google Cloud",
       "key_hint": "",

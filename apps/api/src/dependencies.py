@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import (
 )
 
 from clients.anthropic_client import AnthropicGateway, VertexTarget
+from clients.chat_completions_client import ChatCompletionsGateway
 from clients.google_oauth_client import GoogleOAuthClient
 from clock import local_today, utc_now
 from db.repositories.ai_settings_repository import AiSettingsRepository
@@ -74,6 +75,10 @@ ai_gateways: dict[str, AiGateway] = {
     "anthropic": AnthropicGateway(logger),
     "bedrock": AnthropicGateway(
         logger, base_url=provider("bedrock").endpoint.format(region=settings.bedrock_region)
+    ),
+    # Kimi K2.5, an open-weight model AWS runs, over Bedrock's OpenAI-style endpoint.
+    "bedrock_kimi": ChatCompletionsGateway(
+        logger, base_url=provider("bedrock_kimi").endpoint.format(region=settings.bedrock_region)
     ),
     "vertex": AnthropicGateway(
         logger,
@@ -213,6 +218,7 @@ def ai_defaults() -> AiDefaults:
     keys = {
         "anthropic": settings.anthropic_api_key,
         "bedrock": settings.bedrock_api_key,
+        "bedrock_kimi": settings.bedrock_api_key,
         "vertex": (
             GOOGLE_CREDENTIALS if settings.vertex_project_id and settings.google_credentials else ""
         ),
@@ -228,6 +234,7 @@ def ai_defaults() -> AiDefaults:
         server_key_has_zdr={
             "anthropic": settings.anthropic_key_has_zdr,
             "bedrock": settings.bedrock_no_data_retention,
+            "bedrock_kimi": settings.bedrock_no_data_retention,
             "vertex": settings.vertex_no_data_retention,
         },
     )

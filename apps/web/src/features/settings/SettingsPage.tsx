@@ -314,8 +314,11 @@ const ZDR_DOCS: Record<string, string> = {
 
 /** The same message, worded for the provider: on Bedrock, retention is the AWS account's
  * setting and Anthropic never sees the request. */
-const forProvider = (key: string, provider: string) =>
-  (provider === 'anthropic' ? key : `${key}_${provider}`) as MessageKey;
+const forProvider = (key: string, provider: string) => {
+  // Every Bedrock model (Claude, Kimi) shares the Bedrock wording.
+  const family = provider.startsWith('bedrock') ? 'bedrock' : provider;
+  return (family === 'anthropic' ? key : `${key}_${family}`) as MessageKey;
+};
 
 function AiCard({ ai, catalog }: { ai: AiSettings; catalog: Catalog }) {
   const { t, numbers } = useI18n();
@@ -531,7 +534,10 @@ function ZdrBlock({ ai, onConfirm }: { ai: AiSettings; onConfirm: (value: boolea
       </p>
       <a
         className={styles.link}
-        href={ZDR_DOCS[ai.provider] ?? ZDR_DOCS.anthropic}
+        href={
+          ZDR_DOCS[ai.provider.startsWith('bedrock') ? 'bedrock' : ai.provider] ??
+          ZDR_DOCS.anthropic
+        }
         target="_blank"
         rel="noreferrer"
       >

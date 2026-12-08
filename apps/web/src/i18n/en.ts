@@ -287,7 +287,8 @@ export const en = {
   set_rates: '{currency} per US dollar, by month',
   set_rates_help: 'A month without a rate uses the closest month that has one.',
   set_ai: 'AI model',
-  set_ai_sub: 'Claude Haiku 5.5 reads statements and works out merchants, on your own key.',
+  set_ai_sub:
+    'The one model that reads statements and works out merchants, and how this server reaches it.',
   set_key: 'API key',
   set_key_show: 'Show',
   set_key_hide: 'Hide',
@@ -323,7 +324,7 @@ export const en = {
   zdr_link: 'What Zero Data Retention covers',
   ai_runs_on: 'Through {provider}, on the key below.',
   ai_runs_on_bedrock:
-    'Through {provider}: AWS runs the model, and Anthropic never sees what’s sent.',
+    'Through {provider}: AWS runs the model, and its maker never sees what’s sent.',
   zdr_title_bedrock: 'No data retention',
   zdr_body_bedrock:
     'Statements only go to Bedrock when the AWS account behind the key keeps nothing: its Bedrock data retention set to “No data retention”. This app can’t check that setting, so confirm it here.',

@@ -126,3 +126,24 @@ async def test_on_google_cloud_the_server_signs_in_and_no_key_can_be_saved(
     assert (await client.get("/api/ai")).json()["zdr_ok"] is True
     [vertex] = (await client.get("/api/catalog")).json()["providers"]
     assert (vertex["takes_keys"], vertex["model"]["id"]) == (False, "claude-haiku-5-5")
+
+
+async def test_kimi_on_bedrock_uses_the_bedrock_key_and_its_no_retention_switch(
+    client, me, ai, monkeypatch
+):
+    monkeypatch.setattr("dependencies.settings.ai_provider", "bedrock_kimi")
+    monkeypatch.setattr("dependencies.settings.bedrock_api_key", "ABSK-server")
+    view = (await client.get("/api/ai")).json()
+    assert (view["model"], view["key_source"], view["zdr_ok"]) == (
+        "moonshotai.kimi-k2.5",
+        "server",
+        False,
+    )
+    monkeypatch.setattr("dependencies.settings.bedrock_no_data_retention", True)
+    assert (await client.get("/api/ai")).json()["zdr_ok"] is True
+    [kimi] = (await client.get("/api/catalog")).json()["providers"]
+    assert (kimi["name"], kimi["model"]["label"]) == ("Amazon Bedrock", "Kimi K2.5")
+    monkeypatch.setitem(app.dependency_overrides, get_ai_gateways, lambda: {"bedrock_kimi": ai})
+    assert (await client.post("/api/ai/check")).status_code == 204
+    [(_, call, _)] = [c for c in ai.calls if c[0] == "check"]
+    assert (call.api_key, call.model) == ("ABSK-server", "moonshotai.kimi-k2.5")
