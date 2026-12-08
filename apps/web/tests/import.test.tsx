@@ -126,10 +126,24 @@ describe('import', () => {
     expect(screen.getByRole('button', { name: 'Open AI settings' })).toBeInTheDocument();
   });
 
-  it('uploads a chosen file with its name and type', async () => {
+  it('holds a chosen file until Read it, then sends it with its name, type and note', async () => {
     const fetchMock = mockApi({
       ...BASE,
       'GET /api/imports': [200, []],
+      'GET /api/ai': [
+        200,
+        {
+          provider: 'anthropic',
+          model: 'claude-haiku-5-5',
+          ask_below: 90,
+          key_source: 'server',
+          key_hint: null,
+          key_unreadable: false,
+          zdr_confirmed: true,
+          zdr_required: true,
+          zdr_ok: true,
+        },
+      ],
       'POST /api/imports': [202, anImport({ status: 'reading', rows: [], markdown: '' })],
       'GET /api/imports/i1': [200, anImport({ status: 'reading', rows: [], markdown: '' })],
     });
@@ -138,18 +152,22 @@ describe('import', () => {
     const input = container.querySelector<HTMLInputElement>('input[type=file]');
     const file = new File(['%PDF'], 'resumen dic.pdf', { type: 'application/pdf' });
     await userEvent.upload(input as HTMLInputElement, file);
-    await waitFor(() =>
-      expect(
-        fetchMock.mock.calls.some(
-          ([url, init]) => url === '/api/imports' && init?.method === 'POST',
-        ),
-      ).toBe(true),
+    expect(await screen.findByText('Ready to read')).toBeInTheDocument();
+    const posted = () =>
+      fetchMock.mock.calls.filter(
+        ([url, init]) => url === '/api/imports' && init?.method === 'POST',
+      );
+    expect(posted()).toHaveLength(0);
+    await userEvent.type(
+      screen.getByLabelText('Anything the AI should know (optional)'),
+      'US dates',
     );
-    const [, init] =
-      fetchMock.mock.calls.find(([url, i]) => url === '/api/imports' && i?.method === 'POST') ?? [];
-    expect(init?.headers).toMatchObject({
+    await userEvent.click(screen.getByRole('button', { name: 'Read it' }));
+    await waitFor(() => expect(posted()).toHaveLength(1));
+    expect(posted()[0]?.[1]?.headers).toMatchObject({
       'Content-Type': 'application/pdf',
       'X-File-Name': 'resumen%20dic.pdf',
+      'X-Read-Note': 'US%20dates',
     });
     expect(await screen.findByText('Reading the statement…')).toBeInTheDocument();
   });

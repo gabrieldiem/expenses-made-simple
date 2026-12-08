@@ -47,6 +47,7 @@ export function AppShell() {
   const page = location.pathname.split('/')[1] ?? 'overview';
   const catalog = useCatalog().data;
   const [adding, setAdding] = useState(false);
+  const [staged, setStaged] = useState<File | null>(null);
   const { mutate: upload } = useUploadStatement();
   const { month, currency, setMonth, setCurrency } = usePeriod();
   const overview = useOverview(month, currency).data;
@@ -56,8 +57,19 @@ export function AppShell() {
   if (catalog) registerCategories(catalog.categories);
 
   const openAddExpense = useCallback(() => setAdding(true), [setAdding]);
+  // Choosing or dropping a file only stages it: nothing leaves the browser until the person
+  // presses the button that sends it.
+  const stageImport = useCallback(
+    (file: File) => {
+      setStaged(file);
+      navigate('/import');
+    },
+    [navigate],
+  );
+  const clearStaged = useCallback(() => setStaged(null), []);
   const startImport = useCallback(
     (file: File, options: { password?: string; note?: string } = {}) => {
+      setStaged(null);
       navigate('/import');
       upload(
         { file, ...options },
@@ -85,7 +97,10 @@ export function AppShell() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const shell = useMemo(() => ({ openAddExpense, startImport }), [openAddExpense, startImport]);
+  const shell = useMemo(
+    () => ({ openAddExpense, staged, stageImport, clearStaged, startImport }),
+    [openAddExpense, staged, stageImport, clearStaged, startImport],
+  );
   const showPeriod = PERIOD_PAGES.includes(page) && overview && catalog;
 
   return (
@@ -138,7 +153,7 @@ export function AppShell() {
           </div>
         </main>
         {adding && <AddExpenseSheet onClose={() => setAdding(false)} />}
-        <DropOverlay onFile={(file) => startImport(file)} />
+        <DropOverlay onFile={stageImport} />
       </div>
     </ShellContext.Provider>
   );

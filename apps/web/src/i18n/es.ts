@@ -228,6 +228,18 @@ export const es: Messages = {
   imp_reread_unavailable:
     'Para leerlo de nuevo, volvé a importar el archivo: esta página ya no lo tiene.',
   imp_recategorized: 'Listo, adivinado de nuevo con tu nota.',
+  imp_staged_title: 'Listo para leer',
+  imp_staged_sub: 'Todavía no se envió nada. Queda en esta pestaña hasta que toques Leer.',
+  imp_staged_model:
+    'Lo va a leer {model} a través de {provider}. Los CSV y Excel con columnas conocidas se leen acá, sin IA.',
+  imp_staged_password: 'Contraseña, si el PDF tiene (suele ser tu DNI)',
+  imp_staged_note: 'Algo que la IA debería saber (opcional)',
+  imp_staged_note_placeholder:
+    'Por ejemplo: es un resumen de EE.UU., las fechas van con el mes primero',
+  imp_send: 'Leer',
+  imp_staged_other: 'Elegir otro archivo',
+  imp_staged_kb: '{size} KB',
+  imp_staged_mb: '{size} MB',
   imp_summary: '{count} compras nuevas · {amounts}',
   imp_paid_with: 'Pagado con',
   imp_add: 'Agregar a mis gastos',

@@ -679,3 +679,39 @@
   font-size: 13px;
   color: var(--up);
 }
+
+.staged {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 16px;
+}
+
+.staged textarea {
+  resize: vertical;
+}
+
+.stagedHead {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.stagedNote {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.staged .askActions {
+  margin-top: 14px;
+}
+
+.help {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--ink-2);
+}

@@ -5,6 +5,7 @@ import {
   MessageSquareText,
   Plus,
   RefreshCw,
+  Send,
   ShieldCheck,
   Upload,
 } from 'lucide-react';
@@ -16,6 +17,7 @@ import { codeMessageKey, errorMessageKey } from '../../api/errors';
 import {
   uploadKey,
   useAddImport,
+  useAiSettings,
   useCatalog,
   useDiscardImport,
   useImport,
@@ -65,69 +67,72 @@ const ACCEPT = [
 
 function ImportIdle({ uploading }: { uploading: boolean }) {
   const { t } = useI18n();
-  const { startImport, openAddExpense } = useShell();
+  const { staged, stageImport, openAddExpense } = useShell();
   const catalog = useCatalog().data;
   const recent = useImports().data ?? [];
   const input = useRef<HTMLInputElement>(null);
   const choose = () => input.current?.click();
   return (
     <>
-      <div
-        className={cx(styles.drop, uploading && styles.busy)}
-        role="button"
-        tabIndex={0}
-        aria-label={t('imp_choose')}
-        aria-busy={uploading}
-        onClick={choose}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter' || event.key === ' ') {
-            event.preventDefault();
-            choose();
-          }
+      {staged && !uploading ? <StagedFile file={staged} onChoose={choose} /> : null}
+      <input
+        ref={input}
+        type="file"
+        accept={ACCEPT}
+        hidden
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          if (file) stageImport(file);
+          event.target.value = '';
         }}
-      >
-        <div>
-          <div className={styles.files} aria-hidden="true">
-            <i>PDF</i>
-            <i>CSV</i>
-            <i>XLSX</i>
-            <i>JPG</i>
-          </div>
-          <h2>{t('imp_drop_title')}</h2>
-          <p>{t('imp_drop_body')}</p>
-          <div className={styles.dropActions}>
-            <Button
-              icon={Upload}
-              variant="primary"
-              disabled={uploading}
-              onClick={(event) => (event.stopPropagation(), choose())}
-            >
-              {t('imp_choose')}
-            </Button>
-            <Button icon={Plus} onClick={(event) => (event.stopPropagation(), openAddExpense())}>
-              {t('imp_or_hand')}
-            </Button>
-          </div>
-          <p className={cx(styles.note, 'muted')}>
-            {t('imp_limits', { mb: catalog?.max_file_mb ?? 20 })}
-          </p>
-          <p className={cx(styles.note, styles.privacy)}>
-            <ShieldCheck aria-hidden="true" size={14} />
-            {t('imp_privacy')}
-          </p>
-        </div>
-        <input
-          ref={input}
-          type="file"
-          accept={ACCEPT}
-          hidden
-          onChange={(event) => {
-            const file = event.target.files?.[0];
-            if (file) startImport(file);
-            event.target.value = '';
+      />
+      {(!staged || uploading) && (
+        <div
+          className={cx(styles.drop, uploading && styles.busy)}
+          role="button"
+          tabIndex={0}
+          aria-label={t('imp_choose')}
+          aria-busy={uploading}
+          onClick={choose}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              choose();
+            }
           }}
-        />
-      </div>
+        >
+          <div>
+            <div className={styles.files} aria-hidden="true">
+              <i>PDF</i>
+              <i>CSV</i>
+              <i>XLSX</i>
+              <i>JPG</i>
+            </div>
+            <h2>{t('imp_drop_title')}</h2>
+            <p>{t('imp_drop_body')}</p>
+            <div className={styles.dropActions}>
+              <Button
+                icon={Upload}
+                variant="primary"
+                disabled={uploading}
+                onClick={(event) => (event.stopPropagation(), choose())}
+              >
+                {t('imp_choose')}
+              </Button>
+              <Button icon={Plus} onClick={(event) => (event.stopPropagation(), openAddExpense())}>
+                {t('imp_or_hand')}
+              </Button>
+            </div>
+            <p className={cx(styles.note, 'muted')}>
+              {t('imp_limits', { mb: catalog?.max_file_mb ?? 20 })}
+            </p>
+            <p className={cx(styles.note, styles.privacy)}>
+              <ShieldCheck aria-hidden="true" size={14} />
+              {t('imp_privacy')}
+            </p>
+          </div>
+        </div>
+      )}
       <section
         className={cx(ui.card, styles.recent)}
         style={{ ['--i' as string]: 2 }}
@@ -153,6 +158,97 @@ function ImportIdle({ uploading }: { uploading: boolean }) {
         )}
       </section>
     </>
+  );
+}
+
+/** A file chosen but not sent: what it is, who would read it, and the button that sends it.
+ * Until then it stays in this tab. */
+function StagedFile({ file, onChoose }: { file: File; onChoose: () => void }) {
+  const { t, n } = useI18n();
+  const { startImport, clearStaged } = useShell();
+  const catalog = useCatalog().data;
+  const ai = useAiSettings().data;
+  const [password, setPassword] = useState('');
+  const [note, setNote] = useState('');
+  const provider = catalog?.providers.find((p) => p.id === ai?.provider);
+  const model = provider?.models.find((m) => m.id === ai?.model) ?? provider?.models[0];
+  const pdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+  const size =
+    file.size < 1024 * 1024
+      ? t('imp_staged_kb', { size: Math.max(1, Math.round(file.size / 1024)) })
+      : t('imp_staged_mb', { size: n(Math.round((file.size / 1024 / 1024) * 10) / 10) });
+  return (
+    <form
+      className={cx(ui.card, styles.staged)}
+      aria-labelledby="staged-title"
+      onSubmit={(event) => {
+        event.preventDefault();
+        startImport(file, {
+          ...(password ? { password } : {}),
+          ...(note.trim() ? { note: note.trim() } : {}),
+        });
+      }}
+    >
+      <div className={styles.stagedHead}>
+        <span className={styles.fileType} aria-hidden="true">
+          {file.name.split('.').pop()?.slice(0, 4).toUpperCase() || 'FILE'}
+        </span>
+        <div>
+          <h2 id="staged-title" className={ui.title}>
+            {t('imp_staged_title')}
+          </h2>
+          <p className={ui.sub}>
+            <b className="mono">{file.name}</b> · {size}
+          </p>
+        </div>
+      </div>
+      <p className={styles.stagedNote}>
+        <ShieldCheck aria-hidden="true" size={14} />
+        {t('imp_staged_sub')}
+      </p>
+      {model && provider && (
+        <p className={styles.help}>
+          {t('imp_staged_model', { model: model.label, provider: provider.name })}
+        </p>
+      )}
+      {ai && !ai.zdr_ok && <p className={styles.bad}>{t('err_ai_zdr_unconfirmed')}</p>}
+      {pdf && (
+        <>
+          <label className={ui.field} htmlFor="staged-password">
+            {t('imp_staged_password')}
+          </label>
+          <input
+            id="staged-password"
+            className={ui.input}
+            type="password"
+            autoComplete="off"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+          />
+        </>
+      )}
+      <label className={ui.field} htmlFor="staged-note">
+        {t('imp_staged_note')}
+      </label>
+      <textarea
+        id="staged-note"
+        className={ui.input}
+        rows={2}
+        maxLength={500}
+        value={note}
+        placeholder={t('imp_staged_note_placeholder')}
+        onChange={(event) => setNote(event.target.value)}
+      />
+      <div className={styles.askActions}>
+        <Button type="submit" variant="primary" icon={Send}>
+          {t('imp_send')}
+        </Button>
+        <Button onClick={onChoose}>{t('imp_staged_other')}</Button>
+        <Button variant="quiet" onClick={clearStaged}>
+          {t('cancel')}
+        </Button>
+      </div>
+    </form>
   );
 }
 
