@@ -11,7 +11,7 @@ from db.tables.merchant import Merchant
 from db.tables.transaction import Transaction
 from db.tables.user import User
 from services import overview_rules as rules
-from services.catalog import category_ids
+from services.catalog import category_ids, is_own
 from services.conversion import converted
 from services.errors import InvalidMonth, UnknownCurrency
 from services.money import RateTable, month_start, shift_month
@@ -219,7 +219,9 @@ class OverviewService:
                     merchant_id=item.merchant_id,
                     name=merchant.name,
                     category=(
-                        merchant.category if merchant.category in category_ids() else "unsorted"
+                        merchant.category
+                        if merchant.category in category_ids() or is_own(merchant.category)
+                        else "unsorted"
                     ),
                     day_of_month=item.day_of_month,
                     amount_minor=item.last_amount_minor,

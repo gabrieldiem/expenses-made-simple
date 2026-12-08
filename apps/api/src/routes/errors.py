@@ -11,6 +11,8 @@ _STATUS_AND_CODE: dict[type[Exception], tuple[int, str]] = {
     e.DeleteNotConfirmed: (status.HTTP_422_UNPROCESSABLE_CONTENT, "delete_not_confirmed"),
     e.UnknownCurrency: (status.HTTP_422_UNPROCESSABLE_CONTENT, "unknown_currency"),
     e.UnknownCategory: (status.HTTP_422_UNPROCESSABLE_CONTENT, "unknown_category"),
+    e.CategoryNotFound: (status.HTTP_404_NOT_FOUND, "category_not_found"),
+    e.CategoryNameTaken: (status.HTTP_409_CONFLICT, "category_name_taken"),
     e.InvalidMonth: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_month"),
     e.InvalidAmount: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_amount"),
     e.DateOutOfRange: (status.HTTP_422_UNPROCESSABLE_CONTENT, "date_out_of_range"),

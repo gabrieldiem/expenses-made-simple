@@ -34,6 +34,32 @@ class ProfileFacts:
 
 
 @dataclass(frozen=True, slots=True)
+class CategoryOption:
+    """A category the model may pick: its id, and the person's name for one they made."""
+
+    id: str
+    name: str | None = None
+
+
+def _built_in_options() -> list[CategoryOption]:
+    return [CategoryOption(c) for c in category_ids()]
+
+
+def category_segments(categories: list[CategoryOption]) -> list[Segment]:
+    """The ids the model must choose from, comma-separated. A category the person made goes
+    with its name, which is theirs."""
+    segments: list[Segment] = []
+    for i, option in enumerate(categories):
+        if i:
+            segments.append(_p(", "))
+        if option.name is None:
+            segments.append(_p(option.id))
+        else:
+            segments += [_p(f"{option.id} ("), _you(option.name), _p(")")]
+    return segments
+
+
+@dataclass(frozen=True, slots=True)
 class KnownMerchant:
     """A merchant the person confirmed: descriptor, name and category id."""
 
@@ -119,10 +145,16 @@ def reading_prompt(facts: ProfileFacts) -> list[Segment]:
 
 
 def merchant_prompt(
-    facts: ProfileFacts, rules: list[str], known: list[KnownMerchant], ask_below: int
+    facts: ProfileFacts,
+    rules: list[str],
+    known: list[KnownMerchant],
+    ask_below: int,
+    categories: list[CategoryOption] | None = None,
 ) -> list[Segment]:
-    """For the merchant model: what each descriptor is, with everything the person taught it."""
+    """For the merchant model: what each descriptor is, with everything the person taught it.
+    `categories`: the built-in ones and theirs (the built-in ones when not given)."""
     language = _LANGUAGE_NAMES.get(facts.language, "English")
+    options = categories if categories is not None else _built_in_options()
     segments = [
         _p("You identify merchants from card statement descriptors for "),
         _you(facts.name or "someone"),
@@ -136,10 +168,10 @@ def merchant_prompt(
         _p(
             "For each descriptor you are given, return:\n"
             "- merchant: the name a person would recognize\n"
-            f"- category: one of {', '.join(category_ids())}\n"
-            "- confidence: 0 to 100\n"
-            "- reason: one short sentence in "
+            "- category: one of "
         ),
+        *category_segments(options),
+        _p("\n- confidence: 0 to 100\n- reason: one short sentence in "),
         _you(language),
         _p(".\n\nIf you are less than "),
         _you(f"{ask_below}%"),

@@ -18,7 +18,8 @@ from db.tables.merchant import Merchant
 from db.tables.user import User
 from services.ai_settings_service import AiSettingsService, AiSetup
 from services.ai_types import MerchantGuess, Usage
-from services.catalog import UNSORTED, category_ids
+from services.catalog import UNSORTED
+from services.category_service import CategoryService
 from services.descriptor import descriptor_key
 from services.errors import (
     AiNotConfigured,
@@ -77,6 +78,7 @@ class ReaderServices:
     ai: AiSettingsService
     prompts: PromptService
     usage: UsageService
+    categories: CategoryService
 
 
 class ImportReader:
@@ -205,26 +207,29 @@ class ImportReader:
         )
         guesses: dict[str, MerchantGuess] = {}
         ask_below = await self._services.ai.ask_below(user)
+        ids = await self._services.categories.ids(user)
         if to_guess:
             setup = await self._setup_for_guesses(item, user, setup)
             if setup is not None:
-                guesses = await self._guess(item, user, to_guess, setup, guessing.note)
+                guesses = await self._guess(item, user, (to_guess, ids), setup, guessing.note)
         rows = []
         for index, row in enumerate(parsed):
             found = matcher.find(row.descriptor)
             guess = guesses.get(descriptor_key(row.descriptor))
-            if found is None and guess is not None and _trusted(guess, ask_below):
+            if found is None and guess is not None and _trusted(guess, ask_below, ids):
                 named = matcher.by_name(guess.merchant)
                 found = Match(named, None, "name") if named is not None else None
             if found is not None:
-                rows.append(await self._known_row(user, index, row, found, guess))
+                rows.append(await self._known_row(user, index, row, found, _usable(guess, ids)))
             else:
-                rows.append(_guessed_row(index, row, guess))
+                rows.append(_guessed_row(index, row, guess, ids))
         return rows
 
     async def _known_row(
         self, user: User, index: int, row: ParsedRow, found: Match, guess: MerchantGuess | None
     ) -> ImportRow:
+        """A row whose merchant memory knows. `guess`: the AI's word on this very line, only
+        when it's good enough to use."""
         merchant: Merchant = found.merchant
         duplicate = await self._repos.transactions.exists(
             user.id, merchant.id, row.occurred_on, row.amount_minor, row.currency
@@ -242,22 +247,27 @@ class ImportReader:
             name=merchant.name,
             category=_line_category(found, guess),
             confidence=merchant.confidence,
-            reason=guess.reason.strip()[:400] if _usable(guess) and guess else merchant.reason,
+            reason=guess.reason.strip()[:400] if guess else merchant.reason,
             kind=row.kind,
             installment_number=number,
             installment_count=count,
         )
 
     async def _guess(
-        self, item: PendingImport, user: User, descriptors: list[str], setup: AiSetup, note: str
+        self,
+        item: PendingImport,
+        user: User,
+        asked: tuple[list[str], tuple[str, ...]],
+        setup: AiSetup,
+        note: str,
     ) -> dict[str, MerchantGuess]:
+        # pylint: disable=too-many-arguments,too-many-positional-arguments
+        descriptors, ids = asked
         system = render(await self._services.prompts.merchant(user, setup.ask_below, note))
         found: dict[str, MerchantGuess] = {}
         for start in range(0, len(descriptors), _GUESS_BATCH):
             batch = descriptors[start : start + _GUESS_BATCH]
-            reply = await setup.gateway.guess_merchants(
-                setup.merchant, system, batch, list(category_ids())
-            )
+            reply = await setup.gateway.guess_merchants(setup.merchant, system, batch, list(ids))
             await self._count(item, user, setup, "merchants", reply.usage)
             for guess in reply.value:
                 found[descriptor_key(guess.descriptor)] = guess
@@ -273,22 +283,23 @@ class _Guessing:
     every: bool = False
 
 
-def _trusted(guess: MerchantGuess, ask_below: int) -> bool:
-    return guess.category in category_ids() and guess.confidence >= ask_below
+def _trusted(guess: MerchantGuess, ask_below: int, ids: tuple[str, ...]) -> bool:
+    return guess.category in ids and guess.confidence >= ask_below
 
 
-def _usable(guess: MerchantGuess | None) -> bool:
-    """A guess good enough to say what one line was, even when the merchant is known."""
-    return (
-        guess is not None and guess.category in category_ids() and guess.confidence >= UNKNOWN_BELOW
-    )
+def _usable(guess: MerchantGuess | None, ids: tuple[str, ...]) -> MerchantGuess | None:
+    """The guess, when it's good enough to say what one line was even though the merchant is
+    known; else None."""
+    if guess is not None and guess.category in ids and guess.confidence >= UNKNOWN_BELOW:
+        return guess
+    return None
 
 
 def _line_category(found: Match, guess: MerchantGuess | None) -> str:
     """One line's category: what the AI said about this very line (a PedidosYa market order
     is groceries, a restaurant order dining), else what memory learned for this descriptor,
-    else the merchant's."""
-    if _usable(guess) and guess is not None:
+    else the merchant's. `guess` is already a usable one, or None."""
+    if guess is not None:
         return guess.category
     if found.descriptor is not None and found.descriptor.category:
         return found.descriptor.category
@@ -302,10 +313,12 @@ def _installment(row: ParsedRow) -> tuple[int | None, int | None]:
     return (found.number, found.count) if found else (None, None)
 
 
-def _guessed_row(index: int, row: ParsedRow, guess: MerchantGuess | None) -> ImportRow:
+def _guessed_row(
+    index: int, row: ParsedRow, guess: MerchantGuess | None, ids: tuple[str, ...]
+) -> ImportRow:
     """A row whose merchant memory doesn't know: the AI's guess, or nothing."""
     confidence = max(0, min(100, guess.confidence)) if guess else 0
-    valid = guess is not None and guess.category in category_ids()
+    valid = guess is not None and guess.category in ids
     known = valid and confidence >= UNKNOWN_BELOW
     name = guess.merchant.strip()[:80] if guess and guess.merchant.strip() else row.descriptor[:80]
     number, count = _installment(row)

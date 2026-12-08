@@ -10,6 +10,8 @@ from services.errors import UnknownCategory, UnknownModel, UnknownProvider
 
 _RESOURCES = Path(__file__).resolve().parent.parent / "resources"
 UNSORTED = "unsorted"
+# The ids of the categories people make: c- and eight hex digits.
+OWN_PREFIX = "c-"
 
 
 @dataclass(frozen=True, slots=True)
@@ -100,6 +102,11 @@ def unsorted_category() -> Category:
 def category_ids() -> tuple[str, ...]:
     """Ids of the categories a person can pick."""
     return tuple(c.id for c in load_categories())
+
+
+def is_own(category: str) -> bool:
+    """Whether the id is of a category someone made (which one, the caller checks)."""
+    return category.startswith(OWN_PREFIX)
 
 
 def check_category(category: str) -> str:

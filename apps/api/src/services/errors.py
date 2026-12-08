@@ -26,7 +26,15 @@ class UnknownCurrency(DomainError):
 
 
 class UnknownCategory(DomainError):
-    """Not one of the categories in resources/categories.json."""
+    """Neither a built-in category (resources/categories.json) nor one of yours."""
+
+
+class CategoryNotFound(DomainError):
+    """No such category of yours."""
+
+
+class CategoryNameTaken(DomainError):
+    """You already have a category with this name."""
 
 
 class InvalidMonth(DomainError):

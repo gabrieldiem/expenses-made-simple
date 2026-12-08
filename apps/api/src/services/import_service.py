@@ -13,9 +13,10 @@ from db.tables.merchant import Merchant
 from db.tables.merchant_descriptor import MerchantDescriptor
 from db.tables.transaction import Transaction
 from db.tables.user import User
-from services.catalog import UNSORTED, check_category
+from services.catalog import UNSORTED
+from services.category_service import CategoryService
 from services.descriptor import descriptor_key
-from services.errors import FileTooLarge, ImportNotFound, ImportNotReady
+from services.errors import FileTooLarge, ImportNotFound, ImportNotReady, UnknownCategory
 from services.import_reader import UNKNOWN_BELOW
 from services.import_types import ImportRow
 from services.merchant_matcher import name_key
@@ -52,12 +53,12 @@ class ImportService:
         repositories: tuple[
             MerchantRepository, MerchantDescriptorRepository, TransactionRepository
         ],
-        payment_methods: PaymentMethodService,
+        services: tuple[PaymentMethodService, CategoryService],
         limits: tuple[int, Callable[[], datetime]],
     ) -> None:
         self._store = store
         self._merchants, self._descriptors, self._transactions = repositories
-        self._payment_methods = payment_methods
+        self._payment_methods, self._categories = services
         self._max_bytes, self._now = limits
 
     def start(self, user: User, upload: StatementFile) -> PendingImport:
@@ -101,7 +102,8 @@ class ImportService:
         if item.status != "ready":
             raise ImportNotReady(item.status)
         method_id = await self._payment_methods.check(user, choices.payment_method_id)
-        picked = {index: check_category(c) for index, c in choices.categories.items()}
+        ids = await self._categories.ids(user)
+        picked = {index: _checked(c, ids) for index, c in choices.categories.items()}
         existing = {d.descriptor_key: d for d in await self._descriptors.list_for(user.id)}
         learned = _Learned(by_key=existing, by_name={})
         added = 0
@@ -187,6 +189,12 @@ class ImportService:
         if not unknown:
             learned.by_name[name] = merchant
         return merchant
+
+
+def _checked(category: str, ids: tuple[str, ...]) -> str:
+    if category not in ids:
+        raise UnknownCategory(category)
+    return category
 
 
 def _own_category(category: str, merchant: Merchant) -> str | None:

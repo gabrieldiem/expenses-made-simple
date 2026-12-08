@@ -12,7 +12,7 @@ from db.tables.merchant import Merchant
 from db.tables.merchant_descriptor import MerchantDescriptor
 from db.tables.transaction import Transaction
 from db.tables.user import User
-from services.catalog import check_category
+from services.category_service import CategoryService
 from services.conversion import converted
 from services.errors import (
     DateOutOfRange,
@@ -84,12 +84,12 @@ class TransactionService:
     def __init__(
         self,
         repositories: tuple[TransactionRepository, MerchantRepository, ExchangeRateRepository],
-        payment_methods: PaymentMethodService,
+        services: tuple[PaymentMethodService, CategoryService],
         currencies: tuple[str, ...],
         today: Callable[[], date],
     ) -> None:
         self._transactions, self._merchants, self._rates = repositories
-        self._payment_methods = payment_methods
+        self._payment_methods, self._categories = services
         self._currencies = currencies
         self._today = today
 
@@ -163,7 +163,7 @@ class TransactionService:
     async def add(self, user: User, purchase: NewPurchase, ask_below: int) -> TransactionView:
         """Record a purchase typed in by hand."""
         self._check(purchase.occurred_on, purchase.amount_minor, purchase.currency)
-        check_category(purchase.category)
+        await self._categories.check(user, purchase.category)
         method_id = await self._payment_methods.check(user, purchase.payment_method_id)
         merchant = await self._merchant_for(user, purchase)
         transaction = await self._transactions.add(
@@ -199,6 +199,8 @@ class TransactionService:
             changes.amount_minor or transaction.amount_minor,
             changes.currency or transaction.currency,
         )
+        if changes.category is not None:
+            await self._categories.check(user, changes.category)
         self._apply(transaction, merchant, changes)
         if changes.payment_method_id is not None or changes.clear_payment_method:
             transaction.payment_method_id = await self._payment_methods.check(
@@ -224,7 +226,7 @@ class TransactionService:
         if changes.note is not None:
             transaction.note = changes.note.strip()
         if changes.category is not None:
-            category = check_category(changes.category)
+            category = changes.category
             same = category == merchant.category and merchant.status == CONFIRMED
             transaction.category = None if same else category
 

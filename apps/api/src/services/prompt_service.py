@@ -7,7 +7,9 @@ from db.repositories.merchant_repository import MerchantRepository
 from db.repositories.merchant_rule_repository import MerchantRuleRepository
 from db.repositories.transaction_repository import TransactionRepository
 from db.tables.user import User
+from services.category_service import CategoryService
 from services.prompts import (
+    CategoryOption,
     KnownMerchant,
     ProfileFacts,
     Segment,
@@ -28,8 +30,10 @@ class PromptService:
         rules: MerchantRuleRepository,
         currencies: tuple[str, ...],
         known_limit: int,
+        categories: CategoryService,
     ) -> None:
         # pylint: disable=too-many-arguments,too-many-positional-arguments
+        self._categories = categories
         self._merchants, self._descriptors = repositories
         self._transactions = transactions
         self._rules = rules
@@ -75,4 +79,10 @@ class PromptService:
             )
             for d in descriptors[: self._known_limit]
         ]
-        return merchant_prompt(self.facts(user), rules, known, ask_below) + note_segments(note)
+        options = await self.category_options(user)
+        prompt = merchant_prompt(self.facts(user), rules, known, ask_below, options)
+        return prompt + note_segments(note)
+
+    async def category_options(self, user: User) -> list[CategoryOption]:
+        """The categories the model may pick: the built-in ones and theirs, with their names."""
+        return [CategoryOption(c.id, c.name) for c in await self._categories.list(user)]
