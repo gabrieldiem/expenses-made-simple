@@ -292,6 +292,33 @@ describe('the AI assistant', () => {
     ]);
   });
 
+  it('keeps its questions after the changes are applied', async () => {
+    const applied = {
+      ...PROPOSED,
+      assistant: {
+        ...PROPOSED.assistant,
+        turns: PROPOSED.assistant.turns.map((turn) => ({
+          ...turn,
+          proposal: turn.proposal && {
+            ...turn.proposal,
+            state: 'answered' as const,
+            actions: turn.proposal.actions.map((a) => ({ ...a, state: 'applied' as const })),
+          },
+        })),
+      },
+    };
+    const fetchMock = mockApi({
+      ...BASE,
+      'GET /api/imports/i1': [200, applied],
+      'POST /api/imports/i1/assistant': [202, applied],
+    });
+    renderApp('/import?id=i1');
+    expect(await screen.findByText('Is Zara a gift?')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Yes' }));
+    const call = fetchMock.mock.calls.find(([url]) => url === '/api/imports/i1/assistant');
+    expect(JSON.parse(String(call?.[1]?.body))).toEqual({ message: 'Is Zara a gift? Yes' });
+  });
+
   it('renames a line’s merchant on the spot', async () => {
     const fetchMock = mockApi({
       ...BASE,
