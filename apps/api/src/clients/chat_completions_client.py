@@ -160,6 +160,8 @@ class ChatCompletionsGateway:
         return {
             "model": call.model,
             "max_tokens": call.max_tokens,
+            # Copying a table wants the same answer every time, not variety.
+            "temperature": 0,
             "messages": [
                 {"role": "system", "content": system},
                 {"role": "user", "content": user},

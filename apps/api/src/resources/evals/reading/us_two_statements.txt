@@ -1,0 +1,30 @@
+--- page 1 ---
+CARD Statement
+Account Number 1234 5678 9012 3456              Statement Closing Date 11/06/26
+Credit Line $2,100.00                           Available Credit $1,576.80
+Account Summary                                 Payment Information
+Previous Balance            $1,686.15           New Balance                  $523.20
+- Payments                  $1,688.15           Scheduled Minimum Payment     $35.00
++ Purchases & Other Chgs      $541.60           Scheduled Payment Due Date  12/01/26
+= New Balance                 $541.60
+Type of Balance     ANNUAL PERCENTAGE RATE    DAILY FINANCE CHARGE RATE
+PURCHASE(S)              19.80%                   .05424%
+CASH ADVANCE(S)          21.80%                   .05972%
+Transactions
+Trans   Post    Reference Number       Description                          Credits     Charges
+10/08   10/08   4417XXXXXXXXXXXX       SUNSET GROCERS LOS ANGELES CA                       523.20
+10/08   10/09   9921XXXXXXXXXXXX       PAYMENTS                             1,686.15
+10/21   10/22   5510XXXXXXXXXXXX       BLUE BOTTLE COFFEE OAKLAND CA                        18.40
+Detach and mail with check so that your payment is received no later than the Payment Due date.
+Account Number 1234 5678 9012 3456   New Balance $541.60   Amount Enclosed $
+--- page 2 ---
+CREDIT CARD STATEMENT                     SEND PAYMENT TO Box 1244 Anytown, USA
+ACCOUNT NUMBER 4125-239-412   NAME John Doe   STATEMENT DATE 2/13/26   PAYMENT DUE DATE 3/09/26
+CREDIT LINE $1200.00   CREDIT AVAILABLE $1074.76   NEW BALANCE $125.24   MINIMUM PAYMENT DUE $20.00
+REFERENCE    SOLD    POSTED    ACTIVITY SINCE LAST STATEMENT              AMOUNT
+483GE7382            1/25      PAYMENT THANK YOU                         -168.80
+32F349ER3    1/12    1/15      RECORD RECYCLER ANYTOWN, USA                14.83
+89102DIS2    1/13    1/15      BEEFORAMA REST ANYTOWN, USA                 30.55
+973DWS321    2/09    2/09      SHIRTS 'N SUCH TINYVILLE, USA               40.10
+Previous Balance (+) 168.80   Purchases (+) 85.48   Payments (-) 168.80   NEW BALANCE (=) 85.48
+FINANCE CHARGE SUMMARY   Periodic Rate 1.65%   Annual Percentage Rate 19.80%

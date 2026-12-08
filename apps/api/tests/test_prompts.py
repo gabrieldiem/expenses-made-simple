@@ -17,7 +17,7 @@ FACTS = ProfileFacts(
 def test_the_reading_prompt_fixes_the_columns_tabular_reads_and_carries_the_persons_details():
     text = render(reading_prompt(FACTS))
     assert "| Date | Description | Cur | Amount | Kind |" in text
-    assert "Never guess a digit" in text and "dd/mm/yyyy" in text
+    assert "Never guess a digit" in text and "YYYY-MM-DD" in text and "month first" in text
     assert "Visa Galicia" in text and "Main currency: ARS" in text
 
 

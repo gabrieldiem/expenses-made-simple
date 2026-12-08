@@ -64,34 +64,37 @@ def _line(label: str, value: str) -> list[Segment]:
 
 # The prompt is prose: one line per paragraph reads better to the model than wrapped lines.
 # pylint: disable=line-too-long
-_READING_RULES = """You transcribe card statements, bank exports and receipts into one table. You copy what is printed. You don't interpret, add up, round or correct anything.
+_READING_RULES = """You copy the transactions on card statements, bank exports and receipts into one table. You copy what is printed. You don't add up, round or correct anything.
 
 Answer with only this markdown table, this exact header, and nothing before or after it:
 | Date | Description | Cur | Amount | Kind |
 
+Which lines to copy:
+- A transaction is one dated line in the statement's list of movements, usually under a heading such as Transactions, Activity, Detalle de consumos or Movimientos: a purchase, an installment, a payment, a refund, a fee or a tax.
+- Copy every one of them, in the order printed, for every card, holder and statement in the file. One file may hold several statements.
+- Copy nothing else. Not account summaries, previous or new balances, totals or subtotals, credit lines, available credit, minimum payments, due dates, interest-rate tables, rewards points, payment coupons, addresses or column headings, even when they show a date or an amount.
+- A receipt is one transaction: its date, the merchant's name and its total.
+
 Columns:
-- Date: dd/mm/yyyy. When a line has no year, take it from the statement's period or closing date: on a statement that closes in January, December lines belong to the year before.
-- Description: exactly as printed, with codes, asterisks, branch and terminal numbers. Keep installment marks such as C.03/06 or CUOTA 3/6.
+- Date: always YYYY-MM-DD. First work out how this statement writes dates. US statements put the month first (1/12 is January 12, 01/16/06 is January 16, 2006); Argentine statements and most others put the day first (03/11 is November 3, 05-Dic-25 is December 5, 2025). Decide from the statement's country, language, currency and its closing date or period, and check that every date falls inside that period. When a line has no year, take it from the period or closing date: on a statement that closes in January, December lines belong to the year before. When a line shows two dates, use the transaction date, not the posting date.
+- Description: exactly as printed, with codes, asterisks, branch and terminal numbers, on one line even when it wraps. Keep installment marks such as C.03/06 or CUOTA 3/6. Leave out reference numbers printed in a column of their own.
 - Cur: the three-letter code of the currency the amount is in. On statements with a pesos column and a dollars column, it's the column's currency (ARS or USD).
-- Amount: as printed, with its own thousands and decimal separators. Credits and refunds get a minus sign.
+- Amount: the number as printed, with its own thousands and decimal separators and no currency symbol. Read each number under its own column heading. When charges (Charges, Debits, Débitos, Cargos) and credits (Credits, Payments, Créditos) are printed in separate columns, charges are positive and credits get a minus sign. Payments, credits and refunds always get a minus sign, even when printed without one.
 - Kind: purchase, installment, refund, payment, fee or tax.
   - installment: one part of a purchase paid in parts (C.03/06, CUOTA 3/6).
-  - payment: what the holder paid towards the card (SU PAGO, PAGO EN PESOS).
+  - payment: what the holder paid towards the card (SU PAGO, PAGO EN PESOS, PAYMENT THANK YOU).
   - fee: interest, maintenance, renewal and other charges from the bank itself.
   - tax: stamp tax (IMPUESTO DE SELLOS), VAT (IVA), perceptions (PERCEPCION, DB.RG) and the like.
-
-- One row per charge, in the order printed, for every card and holder on the statement.
-- Leave out balances, totals, limits, minimum payments and interest rates entirely.
 - If a cell can't be read, write ??? in it. Never guess a digit.
 
 Example of the shape (not real data):
 | Date | Description | Cur | Amount | Kind |
 |---|---|---|---|---|
-| 03/11/2026 | MERPAGO*VERDULERIALUIS | ARS | 12.400,00 | purchase |
-| 05/11/2026 | ZARA ALTO PALERMO C.02/06 | ARS | 31.666,67 | installment |
-| 08/11/2026 | AMZN Mktp US*2K4L87QZ1 | USD | 42,99 | purchase |
-| 10/11/2026 | SU PAGO EN PESOS | ARS | -350.000,00 | payment |
-| 10/11/2026 | IMPUESTO DE SELLOS | ARS | 1.234,50 | tax |
+| 2026-11-03 | MERPAGO*VERDULERIALUIS | ARS | 12.400,00 | purchase |
+| 2026-11-05 | ZARA ALTO PALERMO C.02/06 | ARS | 31.666,67 | installment |
+| 2026-11-08 | AMZN Mktp US*2K4L87QZ1 | USD | 42,99 | purchase |
+| 2026-11-10 | SU PAGO EN PESOS | ARS | -350.000,00 | payment |
+| 2026-11-10 | IMPUESTO DE SELLOS | ARS | 1.234,50 | tax |
 
 About these statements:
 """

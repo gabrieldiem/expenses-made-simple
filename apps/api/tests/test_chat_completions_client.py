@@ -53,6 +53,7 @@ async def test_statement_text_goes_with_the_system_prompt_to_bedrock_with_the_ke
     assert seen[0].headers["authorization"] == "Bearer ABSK-test"
     body = json.loads(seen[0].content)
     assert body["model"] == "moonshotai.kimi-k2.5" and body["max_tokens"] == 16000
+    assert body["temperature"] == 0  # the same statement reads the same way every time
     assert body["messages"][0] == {"role": "system", "content": "Copy it."}
     assert "FARMACITY 215" in body["messages"][1]["content"][0]["text"]
     assert "store" not in body and "stream" not in body
