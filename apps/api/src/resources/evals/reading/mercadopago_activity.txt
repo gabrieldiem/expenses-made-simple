@@ -1,0 +1,11 @@
+Mercado Pago - Actividad de la cuenta
+Desde 01/12/2026 hasta 07/12/2026
+
+01/12/2026  Ingreso de dinero  Transferencia de Juan Pérez          + $ 50.000,00
+01/12/2026  Pago con QR  KIOSCO EL TANO                            - $ 2.800,00
+02/12/2026  Pago con QR  VERDULERIA LUIS                           - $ 9.450,50
+03/12/2026  Compra  Mercado Libre - Auriculares inalámbricos      - $ 45.990,00
+04/12/2026  Pago de servicio  EDENOR                               - $ 51.600,00
+05/12/2026  Rendimientos                                           + $ 312,44
+06/12/2026  Pago con QR  CAFE MARTINEZ                             - $ 6.190,00
+07/12/2026  Transferencia enviada  a Laura Gómez                   - $ 20.000,00

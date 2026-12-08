@@ -1,17 +1,30 @@
 """Domain objects → API responses."""
 
+from decimal import Decimal
+
 from db.tables.merchant_rule import MerchantRule
 from db.tables.payment_method import PaymentMethod
-from db.tables.statement_import import StatementImport
 from db.tables.user import User
-from models.imports import ImportResponse, ImportRowResponse, ImportSummaryResponse
+from models.ai import RuleResponse, UsageTotalsResponse
+from models.imports import (
+    ImportResponse,
+    ImportRowResponse,
+    ImportSummaryResponse,
+    ImportUsageResponse,
+)
 from models.me import MeResponse
-from models.merchants import MerchantResponse
+from models.merchants import DescriptorResponse, MerchantResponse
 from models.payment_methods import PaymentMethodResponse
-from models.ai import RuleResponse
 from models.transactions import MerchantRef, TransactionResponse
 from services.merchant_service import MerchantEntry
+from services.pending_imports import PendingImport
 from services.transaction_service import TransactionView
+from services.usage_service import UsageTotals
+
+
+def money_text(amount: Decimal) -> str:
+    """A dollar amount with enough decimals for fractions of a cent: `0.00123400`."""
+    return f"{amount.quantize(Decimal('0.00000001'))}"
 
 
 def to_me(user: User) -> MeResponse:
@@ -27,6 +40,7 @@ def to_me(user: User) -> MeResponse:
         banks=user.banks,
         about=user.about,
         rate_kind=user.rate_kind,  # type: ignore[arg-type]
+        number_format=user.number_format,  # type: ignore[arg-type]
     )
 
 
@@ -47,10 +61,12 @@ def to_transaction(view: TransactionView) -> TransactionResponse:
         merchant=MerchantRef(
             id=str(m.id),
             name=m.name,
-            descriptor=m.descriptor,
             status=m.status,
             confidence=m.confidence,
+            emoji=m.emoji,
+            logo_version=m.logo_version,
         ),
+        descriptor=view.descriptor,
         category=view.category,
         trust=view.trust,  # type: ignore[arg-type]
         payment_method_id=str(t.payment_method_id) if t.payment_method_id else None,
@@ -64,12 +80,16 @@ def to_merchant(entry: MerchantEntry) -> MerchantResponse:
     m = entry.merchant
     return MerchantResponse(
         id=str(m.id),
-        descriptor=m.descriptor,
         name=m.name,
         category=m.category,
         status=m.status,
         confidence=m.confidence,
         reason=m.reason,
+        emoji=m.emoji,
+        logo_version=m.logo_version,
+        descriptors=[
+            DescriptorResponse(id=str(d.id), descriptor=d.descriptor) for d in entry.descriptors
+        ],
         purchases=entry.purchases,
         total=entry.total,
         trust=entry.trust,  # type: ignore[arg-type]
@@ -77,7 +97,7 @@ def to_merchant(entry: MerchantEntry) -> MerchantResponse:
     )
 
 
-def to_import(item: StatementImport) -> ImportResponse:
+def to_import(item: PendingImport) -> ImportResponse:
     """An import with its rows."""
     return ImportResponse(
         id=str(item.id),
@@ -86,16 +106,39 @@ def to_import(item: StatementImport) -> ImportResponse:
         size_bytes=item.size_bytes,
         status=item.status,  # type: ignore[arg-type]
         error_code=item.error_code,
+        notice=item.notice,
+        how=item.how,  # type: ignore[arg-type]
+        model=item.model,
         markdown=item.markdown,
-        rows=[ImportRowResponse.model_validate(row) for row in item.rows],
+        rows=[
+            ImportRowResponse(
+                index=r.index,
+                occurred_on=r.occurred_on,  # type: ignore[arg-type]
+                descriptor=r.descriptor,
+                currency=r.currency,
+                amount_minor=r.amount_minor,
+                match=r.match,  # type: ignore[arg-type]
+                merchant_id=r.merchant_id,
+                name=r.name,
+                category=r.category,
+                confidence=r.confidence,
+                reason=r.reason,
+            )
+            for r in item.rows
+        ],
+        skipped=dict(item.skipped),
         added_count=item.added_count,
-        reading_model=item.reading_model,
+        usage=ImportUsageResponse(
+            input_tokens=item.input_tokens,
+            output_tokens=item.output_tokens,
+            cost_usd=money_text(item.cost_usd),
+        ),
         created_at=item.created_at,
         finished_at=item.finished_at,
     )
 
 
-def to_import_summary(item: StatementImport) -> ImportSummaryResponse:
+def to_import_summary(item: PendingImport) -> ImportSummaryResponse:
     """An import in a list."""
     return ImportSummaryResponse(
         id=str(item.id),
@@ -104,6 +147,16 @@ def to_import_summary(item: StatementImport) -> ImportSummaryResponse:
         rows=len(item.rows),
         added_count=item.added_count,
         created_at=item.created_at,
+    )
+
+
+def to_totals(totals: UsageTotals) -> UsageTotalsResponse:
+    """Usage added up."""
+    return UsageTotalsResponse(
+        input_tokens=totals.input_tokens,
+        output_tokens=totals.output_tokens,
+        cost_usd=money_text(totals.cost_usd),
+        calls=totals.calls,
     )
 
 

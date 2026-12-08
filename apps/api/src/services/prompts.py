@@ -61,32 +61,57 @@ def _line(label: str, value: str) -> list[Segment]:
     return [_p(f"- {label}: "), _you(value), _p("\n")] if value.strip() else []
 
 
+# The prompt is prose: one line per paragraph reads better to the model than wrapped lines.
+# pylint: disable=line-too-long
+_READING_RULES = """You transcribe card statements, bank exports and receipts into one table. You copy what is printed. You don't interpret, add up, round or correct anything.
+
+Answer with only this markdown table, this exact header, and nothing before or after it:
+| Date | Description | Cur | Amount | Kind |
+
+Columns:
+- Date: dd/mm/yyyy. When a line has no year, take it from the statement's period or closing date: on a statement that closes in January, December lines belong to the year before.
+- Description: exactly as printed, with codes, asterisks, branch and terminal numbers. Keep installment marks such as C.03/06 or CUOTA 3/6.
+- Cur: the three-letter code of the currency the amount is in. On statements with a pesos column and a dollars column, it's the column's currency (ARS or USD).
+- Amount: as printed, with its own thousands and decimal separators. Credits and refunds get a minus sign.
+- Kind: purchase, installment, refund, payment, fee or tax.
+  - installment: one part of a purchase paid in parts (C.03/06, CUOTA 3/6).
+  - payment: what the holder paid towards the card (SU PAGO, PAGO EN PESOS).
+  - fee: interest, maintenance, renewal and other charges from the bank itself.
+  - tax: stamp tax (IMPUESTO DE SELLOS), VAT (IVA), perceptions (PERCEPCION, DB.RG) and the like.
+
+- One row per charge, in the order printed, for every card and holder on the statement.
+- Leave out balances, totals, limits, minimum payments and interest rates entirely.
+- If a cell can't be read, write ??? in it. Never guess a digit.
+
+Example of the shape (not real data):
+| Date | Description | Cur | Amount | Kind |
+|---|---|---|---|---|
+| 03/11/2026 | MERPAGO*VERDULERIALUIS | ARS | 12.400,00 | purchase |
+| 05/11/2026 | ZARA ALTO PALERMO C.02/06 | ARS | 31.666,67 | installment |
+| 08/11/2026 | AMZN Mktp US*2K4L87QZ1 | USD | 42,99 | purchase |
+| 10/11/2026 | SU PAGO EN PESOS | ARS | -350.000,00 | payment |
+| 10/11/2026 | IMPUESTO DE SELLOS | ARS | 1.234,50 | tax |
+
+About these statements:
+"""
+# pylint: enable=line-too-long
+
+
 def reading_prompt(facts: ProfileFacts) -> list[Segment]:
-    """For the vision model: copy, don't interpret."""
+    """For the reading model: copy, don't interpret. The column contract is fixed (tabular.py
+    reads it); what the person told the app helps with dates, languages and currencies."""
     others = ", ".join(facts.other_currencies)
-    segments = [
-        _p(
-            "You copy credit card statements and receipts into a table. You do not interpret "
-            "them.\n\nReturn only a markdown table with these columns:\n"
-            "| Date | Description | Cur | Amount |\n\n"
-            "- One row per purchase.\n"
-            "- Copy each description exactly as printed, including codes and asterisks.\n"
-            "- Copy each amount as printed, with its separators.\n"
-            "- Skip payments, interest, taxes, fees, credits and totals.\n"
-            "- If a cell can't be read, write ??? in it. Never invent a value.\n\n"
-            "About these statements:\n"
-        ),
+    return [
+        _p(_READING_RULES),
         *_line("Language", facts.statement_language),
         *_line("Issued in", facts.city),
         *_line("Cards", facts.banks),
-        _p("- Dates: write them as dd/mm, or dd/mm/yyyy when the year is printed.\n"),
-        _p("- Main currency is "),
+        _p("- Main currency: "),
         _you(facts.main_currency),
-        _p(". Some lines may be in "),
+        _p(". Other currencies that may appear: "),
         _you(others),
-        _p(": put each line's three-letter currency code in Cur."),
+        _p("."),
     ]
-    return segments
 
 
 def merchant_prompt(

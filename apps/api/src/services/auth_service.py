@@ -94,6 +94,12 @@ class AuthService:
         if token:
             await self._sessions.delete(self._tokens.hash(token))
 
+    async def user_id_of(self, token: str | None):
+        """The account behind a session token, if it's still valid (None otherwise)."""
+        if not token:
+            return None
+        return await self._sessions.get_user_id(self._tokens.hash(token), self._now())
+
     async def authenticate(self, token: str | None) -> User:
         """The user behind a session token, or NotAuthenticated."""
         if not token:

@@ -1,9 +1,10 @@
-"""SQL for merchant memory."""
+"""SQL for merchants."""
 
 import uuid
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import undefer
 
 from db.tables.merchant import Merchant
 
@@ -15,7 +16,7 @@ class MerchantRepository:
         self._session = session
 
     async def list_for(self, user_id: uuid.UUID) -> list[Merchant]:
-        """Every merchant a person has."""
+        """Every merchant a person has (without logos)."""
         result = await self._session.execute(
             select(Merchant).where(Merchant.user_id == user_id).order_by(Merchant.name)
         )
@@ -25,6 +26,15 @@ class MerchantRepository:
         """One of theirs, or None."""
         merchant = await self._session.get(Merchant, merchant_id)
         return merchant if merchant is not None and merchant.user_id == user_id else None
+
+    async def get_with_logo(self, user_id: uuid.UUID, merchant_id: uuid.UUID) -> Merchant | None:
+        """One of theirs, with the logo's bytes loaded."""
+        result = await self._session.execute(
+            select(Merchant)
+            .where(Merchant.id == merchant_id, Merchant.user_id == user_id)
+            .options(undefer(Merchant.logo))
+        )
+        return result.scalar_one_or_none()
 
     async def get_many(self, user_id: uuid.UUID, ids: set[uuid.UUID]) -> dict[uuid.UUID, Merchant]:
         """Theirs, by id."""
@@ -55,3 +65,8 @@ class MerchantRepository:
         """Flush changes."""
         await self._session.flush()
         return merchant
+
+    async def delete(self, merchant: Merchant) -> None:
+        """Remove it (after its descriptors and purchases moved elsewhere)."""
+        await self._session.delete(merchant)
+        await self._session.flush()

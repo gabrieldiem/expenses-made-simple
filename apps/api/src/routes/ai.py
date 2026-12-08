@@ -10,6 +10,8 @@ from dependencies import (
     get_current_user,
     get_prompt_service,
     get_rule_service,
+    get_usage_service,
+    settings,
 )
 from models.ai import (
     AiChoicesRequest,
@@ -19,15 +21,19 @@ from models.ai import (
     RuleRequest,
     RuleResponse,
     SegmentResponse,
+    UsageMonthResponse,
+    UsageResponse,
 )
 from models.errors import error_responses
-from models.mappers import to_rule
+from models.mappers import money_text, to_rule, to_totals
 from routes.ids import require_id
-from services.ai_settings_service import AiChoices, AiSettingsService, AiView
+from services.ai_settings_service import AiSettingsService, AiView
+from services.catalog import provider as find_provider
 from services.errors import RuleNotFound
 from services.prompt_service import PromptService
 from services.prompts import render
 from services.rule_service import RuleService
+from services.usage_service import UsageService
 
 router = APIRouter(prefix="/ai", tags=["AI"])
 
@@ -35,12 +41,14 @@ router = APIRouter(prefix="/ai", tags=["AI"])
 def _settings(view: AiView) -> AiSettingsResponse:
     return AiSettingsResponse(
         provider=view.provider,
-        reading_model=view.reading_model,
-        merchant_model=view.merchant_model,
+        model=view.model,
         ask_below=view.ask_below,
         key_source=view.key_source,  # type: ignore[arg-type]
         key_hint=view.key_hint,
         key_unreadable=view.key_unreadable,
+        zdr_confirmed=view.zdr_confirmed,
+        zdr_required=view.zdr_required,
+        zdr_ok=view.zdr_ok,
     )
 
 
@@ -48,7 +56,8 @@ def _settings(view: AiView) -> AiSettingsResponse:
 async def get_settings_view(
     user: User = Depends(get_current_user), ai: AiSettingsService = Depends(get_ai_settings_service)
 ) -> AiSettingsResponse:
-    """Your provider, models, threshold, and where the key comes from (never the key)."""
+    """Your threshold, the model every call uses, where the key comes from (never the key) and
+    Zero Data Retention."""
     return _settings(await ai.view(user))
 
 
@@ -58,9 +67,9 @@ async def choose(
     user: User = Depends(get_current_user),
     ai: AiSettingsService = Depends(get_ai_settings_service),
 ) -> AiSettingsResponse:
-    """Pick provider, models and when to ask you. Switching provider forgets your key."""
-    choices = AiChoices(body.provider, body.reading_model, body.merchant_model, body.ask_below)
-    return _settings(await ai.choose(user, choices))
+    """Set when to ask you, and say whether your key's Anthropic organization has Zero Data
+    Retention. The model isn't a choice: every call uses Claude Haiku."""
+    return _settings(await ai.choose(user, body.ask_below, body.zdr_confirmed))
 
 
 @router.put("/key", response_model=AiSettingsResponse, responses=error_responses(401, 422))
@@ -69,7 +78,7 @@ async def save_key(
     user: User = Depends(get_current_user),
     ai: AiSettingsService = Depends(get_ai_settings_service),
 ) -> AiSettingsResponse:
-    """Save your API key, encrypted. It's never sent back."""
+    """Save your API key, encrypted. It's never sent back. A new key needs ZDR confirmed again."""
     return _settings(await ai.save_key(user, body.api_key))
 
 
@@ -89,7 +98,7 @@ async def forget_key(
 async def check(
     user: User = Depends(get_current_user), ai: AiSettingsService = Depends(get_ai_settings_service)
 ) -> None:
-    """Ask the provider whether the key works with your models. No tokens are spent."""
+    """Ask the provider whether the key works with the model. No data sent, no tokens spent."""
     await ai.check(user)
 
 
@@ -102,10 +111,11 @@ async def prompt(
 ) -> PromptResponse:
     """A prompt exactly as the model gets it, with the parts that came from you marked."""
     view = await ai.view(user)
+    model = view.model
     if kind == "reading":
-        segments, model = prompts.reading(user), view.reading_model
+        segments = prompts.reading(user)
     else:
-        segments, model = await prompts.merchant(user, view.ask_below), view.merchant_model
+        segments = await prompts.merchant(user, view.ask_below)
     return PromptResponse(
         kind=kind,
         model=model,
@@ -147,3 +157,29 @@ async def remove_rule(
 ) -> None:
     """Delete a rule."""
     await rules.remove(user, require_id(rule_id, RuleNotFound))
+
+
+@router.get("/usage", response_model=UsageResponse, responses=error_responses(401))
+async def usage(
+    user: User = Depends(get_current_user),
+    usages: UsageService = Depends(get_usage_service),
+) -> UsageResponse:
+    """What the AI cost you: tokens and US dollars, this month, all time and by month."""
+    model = find_provider(settings.ai_provider).model(settings.ai_model)
+    summary = await usages.summary(user, model)
+    return UsageResponse(
+        model=model.id,
+        model_label=model.label,
+        input_per_mtok=money_text(model.prices.input_per_mtok),
+        output_per_mtok=money_text(model.prices.output_per_mtok),
+        this_month=to_totals(summary.this_month),
+        all_time=to_totals(summary.all_time),
+        by_job={job: to_totals(t) for job, t in summary.by_job.items()},
+        by_key={key: to_totals(t) for key, t in summary.by_key.items()},
+        months=[
+            UsageMonthResponse(month=m.month, totals=to_totals(m.totals)) for m in summary.months
+        ],
+        main_currency=summary.main_currency,
+        this_month_main=summary.this_month_main,
+        all_time_main=summary.all_time_main,
+    )

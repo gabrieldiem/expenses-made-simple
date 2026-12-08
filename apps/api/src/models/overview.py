@@ -73,6 +73,8 @@ class MerchantShareResponse(_Model):
     category: str
     value: int
     count: int
+    emoji: str | None
+    logo_version: int | None
 
 
 class WeekdayResponse(_Model):
@@ -94,6 +96,8 @@ class RecurringResponse(_Model):
     currency: str
     value: int | None
     next_on: date
+    emoji: str | None
+    logo_version: int | None
 
 
 class InsightResponse(_Model):

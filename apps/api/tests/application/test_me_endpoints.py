@@ -16,6 +16,13 @@ async def test_the_profile_changes_and_the_main_currency_must_exist(client, me):
     assert bad.status_code == 422
 
 
+async def test_numbers_default_to_argentina_and_can_switch(client, me):
+    assert me["number_format"] == "es-AR"
+    changed = await client.patch("/api/me", json={"number_format": "en-US"})
+    assert changed.json()["number_format"] == "en-US"
+    assert (await client.patch("/api/me", json={"number_format": "fr-FR"})).status_code == 422
+
+
 async def test_export_has_a_format_and_version_and_a_csv_of_purchases(client, me, mid_december):
     await add_purchase(client, note="weekly shop")
     data = (await client.get("/api/me/export")).json()

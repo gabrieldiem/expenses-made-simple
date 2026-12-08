@@ -1,4 +1,8 @@
-"""Statement imports: upload a PDF or picture, watch it being read, then add or discard it."""
+"""Statement imports: upload a statement, watch it being read, then add or discard it.
+
+Nothing here is stored: the upload is read in memory and dropped; the import itself lives in the
+server's memory until it's added, discarded or forgotten (settings imports.keep_minutes).
+"""
 
 from urllib.parse import unquote
 
@@ -17,7 +21,8 @@ from models.mappers import to_import, to_import_summary
 from routes.ids import parse_id, require_id
 from services.errors import ImportNotFound, PaymentMethodNotFound
 from services.import_jobs import ImportJobs
-from services.import_service import AddChoices, ImportService, Upload
+from services.import_service import AddChoices, ImportService
+from services.statement_files import StatementFile
 
 router = APIRouter(prefix="/imports", tags=["Imports"])
 
@@ -26,23 +31,29 @@ router = APIRouter(prefix="/imports", tags=["Imports"])
     "",
     response_model=ImportResponse,
     status_code=status.HTTP_202_ACCEPTED,
-    responses=error_responses(401, 413, 415),
+    responses=error_responses(401, 413, 415, 429),
 )
 async def upload(  # pylint: disable=too-many-arguments,too-many-positional-arguments
     request: Request,
     background: BackgroundTasks,
     content_type: str = Header(default=""),
     x_file_name: str = Header(default="statement"),
+    x_file_password: str = Header(default=""),
     user: User = Depends(get_current_user),
     imports: ImportService = Depends(get_import_service),
     jobs: ImportJobs = Depends(get_import_jobs),
 ) -> ImportResponse:
-    """Send the file as the body, its type as Content-Type and its name, URL-encoded, in
-    X-File-Name. Reading
+    """Send the file as the body, its type as Content-Type, its name URL-encoded in
+    X-File-Name and, for a protected PDF, its password URL-encoded in X-File-Password. Reading
     starts after this answers: poll GET /imports/{id} until `ready` or `failed`."""
-    data = await request.body()
-    item = await imports.start(user, Upload(unquote(x_file_name), content_type, data))
-    background.add_task(jobs.read, item.id)
+    upload_file = StatementFile(
+        file_name=unquote(x_file_name),
+        media_type=content_type,
+        data=await request.body(),
+        password=unquote(x_file_password),
+    )
+    item = imports.start(user, upload_file)
+    background.add_task(jobs.read, item, upload_file)
     return to_import(item)
 
 
@@ -51,8 +62,8 @@ async def recent(
     user: User = Depends(get_current_user),
     imports: ImportService = Depends(get_import_service),
 ) -> list[ImportSummaryResponse]:
-    """Your latest imports."""
-    return [to_import_summary(i) for i in await imports.recent(user)]
+    """Your imports this server still remembers (it forgets them within the hour)."""
+    return [to_import_summary(i) for i in imports.recent(user)]
 
 
 @router.get("/{import_id}", response_model=ImportResponse, responses=error_responses(401, 404))
@@ -62,7 +73,7 @@ async def get_import(
     imports: ImportService = Depends(get_import_service),
 ) -> ImportResponse:
     """One import, with what the model wrote and every matched row."""
-    return to_import(await imports.get(user, require_id(import_id, ImportNotFound)))
+    return to_import(imports.get(user, require_id(import_id, ImportNotFound)))
 
 
 @router.post(
@@ -76,7 +87,8 @@ async def add(
     user: User = Depends(get_current_user),
     imports: ImportService = Depends(get_import_service),
 ) -> AddImportResponse:
-    """Add the rows to your spending, except skipped ones and purchases already recorded."""
+    """Add the rows to your spending, except skipped ones and purchases already recorded.
+    What was read is forgotten right after."""
     choices = AddChoices(
         skip=frozenset(body.skip),
         payment_method_id=parse_id(body.payment_method_id, PaymentMethodNotFound),
@@ -93,5 +105,5 @@ async def discard(
     user: User = Depends(get_current_user),
     imports: ImportService = Depends(get_import_service),
 ) -> None:
-    """Forget an import. Purchases it already added stay."""
-    await imports.discard(user, require_id(import_id, ImportNotFound))
+    """Forget an import now. Purchases it already added stay."""
+    imports.discard(user, require_id(import_id, ImportNotFound))

@@ -2,6 +2,7 @@
 
 from collections import Counter
 
+from db.repositories.merchant_descriptor_repository import MerchantDescriptorRepository
 from db.repositories.merchant_repository import MerchantRepository
 from db.repositories.merchant_rule_repository import MerchantRuleRepository
 from db.repositories.transaction_repository import TransactionRepository
@@ -15,14 +16,14 @@ class PromptService:
 
     def __init__(
         self,
-        merchants: MerchantRepository,
+        repositories: tuple[MerchantRepository, MerchantDescriptorRepository],
         transactions: TransactionRepository,
         rules: MerchantRuleRepository,
         currencies: tuple[str, ...],
         known_limit: int,
     ) -> None:
         # pylint: disable=too-many-arguments,too-many-positional-arguments
-        self._merchants = merchants
+        self._merchants, self._descriptors = repositories
         self._transactions = transactions
         self._rules = rules
         self._currencies = currencies
@@ -46,17 +47,23 @@ class PromptService:
         return reading_prompt(self.facts(user))
 
     async def merchant(self, user: User, ask_below: int) -> list[Segment]:
-        """The merchant prompt, with their rules and their most used confirmed merchants."""
+        """The merchant prompt, with their rules and the descriptors of their most used
+        confirmed merchants (every store and terminal of one merchant, so variants match)."""
         rules = [rule.text for rule in await self._rules.list_for(user.id)]
         counts = Counter(await self._transactions.count_by_merchant(user.id))
-        confirmed = [
-            m
-            for m in await self._merchants.list_for(user.id)
-            if m.status == CONFIRMED and m.descriptor
+        confirmed = {
+            m.id: m for m in await self._merchants.list_for(user.id) if m.status == CONFIRMED
+        }
+        descriptors = [
+            d for d in await self._descriptors.list_for(user.id) if d.merchant_id in confirmed
         ]
-        confirmed.sort(key=lambda m: (-counts[m.id], m.name))
+        descriptors.sort(
+            key=lambda d: (-counts[d.merchant_id], confirmed[d.merchant_id].name, d.descriptor)
+        )
         known = [
-            KnownMerchant(m.descriptor or "", m.name, m.category)
-            for m in confirmed[: self._known_limit]
+            KnownMerchant(
+                d.descriptor, confirmed[d.merchant_id].name, confirmed[d.merchant_id].category
+            )
+            for d in descriptors[: self._known_limit]
         ]
         return merchant_prompt(self.facts(user), rules, known, ask_below)

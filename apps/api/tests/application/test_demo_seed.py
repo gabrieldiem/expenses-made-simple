@@ -16,4 +16,7 @@ async def test_the_demo_seeds_once_and_its_overview_has_every_section(
     assert data["months"][0] == "2026-07" and data["total"] > 0
     assert {s["key"] for s in data["charged_in"]} == {"ARS", "USD"}
     assert len(data["recurring"]) >= 8
-    assert (await client.get("/api/merchants")).json()["review"]
+    memory = (await client.get("/api/merchants")).json()
+    assert memory["review"]
+    [farmacity] = [m for m in memory["known"] if m["name"] == "Farmacity"]
+    assert len(farmacity["descriptors"]) == 3 and farmacity["emoji"] == "💊"

@@ -1,0 +1,19 @@
+--- page 1 ---
+BBVA  Mastercard Black                          Resumen de cuenta
+Período: 26-Nov-26 al 23-Dic-26                 Vencimiento: 05-Ene-27
+
+Fecha       Descripción                           Nro. Cupón    Pesos          U$S
+26-Nov-26   SALDO ANTERIOR                                      188.004,00
+27-Nov-26   PAGO EN PESOS                                       -188.004,00
+29-Nov-26   CAFE MARTINEZ SUC 48                  00451           6.500,00
+01-Dic-26   STEAMGAMES.COM 4259522                09912                          14,99
+03-Dic-26   YPF 4127 PALERMO                      01211          52.310,00
+05-Dic-26   GITHUB, INC.                          88120                          10,00
+08-Dic-26   MERPAGO*LAFAROLADEPAL                 77612          71.900,00
+10-Dic-26   DEVOLUCION FRAVEGA SUC 31             00876         -24.999,00
+12-Dic-26   FRAVEGA SUC 31 CUOTA 2/12             00877          20.832,50
+16-Dic-26   MOVISTAR ARG DEB AUT                  00012          24.900,00
+20-Dic-26   AIRBNB * HMK4X2P9                     44120                         212,40
+20-Dic-26   PERCEPCION IVA RG 4815                                               44,60
+21-Dic-26   COMISION MANTENIMIENTO CUENTA                         4.900,00
+            TOTAL CONSUMOS DEL PERIODO                          180.442,50     281,99

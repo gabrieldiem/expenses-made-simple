@@ -7,6 +7,7 @@ from datetime import datetime
 from typing import Any
 
 from db.repositories.exchange_rate_repository import ExchangeRateRepository
+from db.repositories.merchant_descriptor_repository import MerchantDescriptorRepository
 from db.repositories.merchant_repository import MerchantRepository
 from db.repositories.merchant_rule_repository import MerchantRuleRepository
 from db.repositories.payment_method_repository import PaymentMethodRepository
@@ -29,15 +30,32 @@ class ExportService:
             PaymentMethodRepository,
             ExchangeRateRepository,
             MerchantRuleRepository,
+            MerchantDescriptorRepository,
         ],
         now: Callable[[], datetime],
     ) -> None:
-        self._transactions, self._merchants, self._methods, self._rates, self._rules = repositories
+        (
+            self._transactions,
+            self._merchants,
+            self._methods,
+            self._rates,
+            self._rules,
+            self._descriptors,
+        ) = repositories
         self._now = now
+
+    async def _descriptors_by(self, user: User) -> tuple[dict, dict]:
+        """Descriptors by id, and the list of descriptor texts by merchant id."""
+        found = await self._descriptors.list_for(user.id)
+        by_merchant: dict = {}
+        for d in found:
+            by_merchant.setdefault(d.merchant_id, []).append(d.descriptor)
+        return {d.id: d.descriptor for d in found}, by_merchant
 
     async def as_json(self, user: User) -> dict[str, Any]:
         """Everything, with a format and version so the shape can change safely."""
         methods = {m.id: m.name for m in await self._methods.list_for(user.id)}
+        descriptors, by_merchant = await self._descriptors_by(user)
         return {
             "format": FORMAT,
             "version": VERSION,
@@ -51,11 +69,12 @@ class ExportService:
                 "statement_language": user.statement_language,
                 "banks": user.banks,
                 "about": user.about,
+                "number_format": user.number_format,
             },
             "payment_methods": [{"name": name} for name in methods.values()],
             "merchants": [
                 {
-                    "descriptor": m.descriptor,
+                    "descriptors": by_merchant.get(m.id, []),
                     "name": m.name,
                     "category": m.category,
                     "status": m.status,
@@ -67,7 +86,7 @@ class ExportService:
                 {
                     "date": t.occurred_on.isoformat(),
                     "merchant": m.name,
-                    "descriptor": m.descriptor,
+                    "descriptor": descriptors.get(t.descriptor_id),
                     "category": category_of(t, m),
                     "currency": t.currency,
                     "amount_minor": t.amount_minor,
@@ -87,6 +106,7 @@ class ExportService:
     async def as_csv(self, user: User) -> str:
         """One line per purchase, amounts in major units with a dot."""
         methods = {m.id: m.name for m in await self._methods.list_for(user.id)}
+        descriptors, _ = await self._descriptors_by(user)
         out = io.StringIO()
         writer = csv.writer(out)
         writer.writerow(
@@ -106,7 +126,7 @@ class ExportService:
                 [
                     t.occurred_on.isoformat(),
                     m.name,
-                    m.descriptor or "",
+                    descriptors.get(t.descriptor_id, ""),
                     category_of(t, m),
                     t.currency,
                     f"{t.amount_minor / 100:.2f}",

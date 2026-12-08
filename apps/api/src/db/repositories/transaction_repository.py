@@ -3,10 +3,11 @@
 import uuid
 from datetime import date
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from db.tables.merchant import Merchant
+from db.tables.merchant_descriptor import MerchantDescriptor
 from db.tables.transaction import Transaction
 
 
@@ -20,9 +21,16 @@ class TransactionRepository:
         self, user_id: uuid.UUID, start: date, end: date
     ) -> list[tuple[Transaction, Merchant]]:
         """Their purchases from start to end inclusive, with each one's merchant, newest first."""
+        return [(t, m) for t, m, _ in await self.between_with_descriptors(user_id, start, end)]
+
+    async def between_with_descriptors(
+        self, user_id: uuid.UUID, start: date, end: date
+    ) -> list[tuple[Transaction, Merchant, MerchantDescriptor | None]]:
+        """Like between(), with the descriptor each imported purchase came from."""
         result = await self._session.execute(
-            select(Transaction, Merchant)
+            select(Transaction, Merchant, MerchantDescriptor)
             .join(Merchant, Merchant.id == Transaction.merchant_id)
+            .outerjoin(MerchantDescriptor, MerchantDescriptor.id == Transaction.descriptor_id)
             .where(
                 Transaction.user_id == user_id,
                 Transaction.occurred_on >= start,
@@ -30,7 +38,7 @@ class TransactionRepository:
             )
             .order_by(Transaction.occurred_on.desc(), Transaction.created_at.desc())
         )
-        return [(row[0], row[1]) for row in result.all()]
+        return [(row[0], row[1], row[2]) for row in result.all()]
 
     async def all_for(self, user_id: uuid.UUID) -> list[tuple[Transaction, Merchant]]:
         """Every purchase they have, oldest first (export)."""
@@ -91,6 +99,14 @@ class TransactionRepository:
         """Remove it."""
         await self._session.delete(transaction)
         await self._session.flush()
+
+    async def move(self, user_id: uuid.UUID, source: uuid.UUID, target: uuid.UUID) -> None:
+        """Give every purchase of one merchant to another."""
+        await self._session.execute(
+            update(Transaction)
+            .where(Transaction.user_id == user_id, Transaction.merchant_id == source)
+            .values(merchant_id=target)
+        )
 
     async def count_by_merchant(self, user_id: uuid.UUID) -> dict[uuid.UUID, int]:
         """How many purchases each merchant has."""

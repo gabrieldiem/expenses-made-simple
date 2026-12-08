@@ -1,0 +1,28 @@
+--- page 1 ---
+                         BANCO GALICIA - VISA
+  RESUMEN DE CUENTA                         CIERRE ACTUAL: 07 Ene 27
+  TITULAR: DEMO GABRIEL                     VENCIMIENTO:   19 Ene 27
+                                            CIERRE ANTERIOR: 03 Dic 26
+
+  FECHA      COMPROBANTE   DETALLE DE TRANSACCION              PESOS        DOLARES
+  SALDO ANTERIOR                                             412.380,15        58,40
+  09 Dic     000512        SU PAGO EN PESOS                 -412.380,15
+  09 Dic     000513        SU PAGO EN DOLARES                                  -58,40
+  11 Dic     001244 *      MERPAGO*VERDULERIALUIS              12.400,00
+  12 Dic     004418 K      COTO CICSA SUC 112                  84.150,30
+  14 Dic     002210 *      ZARA ALTO PALERMO C.02/06           31.666,67
+  15 Dic     733012        OPENAI *CHATGPT SUBSCR                                   20,00
+  17 Dic     120044        APPLE.COM/BILL                                            9,99
+  18 Dic     001289 *      FARMACITY 215                       21.140,00
+  22 Dic     000930        DLO*UBER RIDES                       9.750,00
+  28 Dic     004421 K      COTO CICSA SUC 87                   47.320,00
+  02 Ene     000141        PEDIDOSYA*KANSAS                    29.300,00
+  03 Ene     000142        DLO*NETFLIX                         15.999,00
+  04 Ene     000150 *      MERCADOLIBRE C.01/03                40.000,00
+
+  IMPUESTO DE SELLOS                                            1.234,50
+  DB.RG 5617 30% ( 29,99 )                                                         9,00
+  IVA RG 4240 21%( 29,99 )                                                         6,30
+  SALDO ACTUAL                                               298.760,47        45,29
+  PAGO MINIMO                                                 31.800,00
+  TASA NOMINAL ANUAL 75,00%   T.E.M. 6,16%

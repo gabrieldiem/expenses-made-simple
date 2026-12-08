@@ -50,8 +50,10 @@ class Settings:
     dev_login_enabled: bool = False
     # Who may create an account. Empty: anyone who can sign in with Google.
     allowed_emails: frozenset[str] = frozenset()
-    # A server-wide key for people who haven't saved their own.
+    # A server-wide key for people who haven't saved their own, and whether the operator says
+    # its organization has Zero Data Retention.
     anthropic_api_key: str = ""
+    anthropic_key_has_zdr: bool = False
 
     # --- Tuning (settings.json, env overrides) ---
     # Where "today" is: which day a purchase falls on and when a month ends.
@@ -61,8 +63,11 @@ class Settings:
     money_default_currency: str = "ARS"
 
     ai_provider: str = "anthropic"
-    ai_reading_model: str = "claude-haiku-5-5"
-    ai_merchant_model: str = "claude-haiku-5-5"
+    # The one model every AI call uses. It must be in resources/ai_providers.json.
+    ai_model: str = "claude-haiku-5-5"
+    # Refuse to send a statement until whoever's key pays has said their Anthropic organization
+    # has Zero Data Retention (a contract with Anthropic; the API can't confirm it).
+    ai_require_zdr: bool = True
     # A guess below this confidence (0 to 100) waits for the person instead of being accepted.
     ai_ask_below: int = 90
     ai_max_file_mb: int = 20
@@ -78,8 +83,9 @@ class Settings:
     recurring_day_tolerance: int = 3
     recurring_amount_tolerance_pct: int = 25
 
-    # An import that was read but never added or discarded is deleted after this many days.
-    imports_keep_days: int = 30
+    # Imports live in memory only. One never added or discarded is forgotten after this long.
+    imports_keep_minutes: int = 60
+    imports_max_pending: int = 5
 
     session_cookie_name: str = "expenses_session"
     session_max_age_days: int = 30
@@ -153,6 +159,8 @@ class Settings:
     def _env_override(self, key: str) -> Any:
         """`AI_ASK_BELOW=85` overrides `ai_ask_below`, keeping the attribute's type."""
         current = getattr(self, key)
+        if isinstance(current, bool):
+            return self._env_bool(key.upper(), current)
         if isinstance(current, int):
             return self._env_int(key.upper(), current)
         return os.getenv(key.upper(), "") or current
@@ -181,6 +189,9 @@ class Settings:
         self.dev_login_enabled = self._env_bool("DEV_LOGIN_ENABLED", self.dev_login_enabled)
         self.allowed_emails = self._env_set("ALLOWED_EMAILS")
         self.anthropic_api_key = os.getenv("ANTHROPIC_API_KEY", self.anthropic_api_key).strip()
+        self.anthropic_key_has_zdr = self._env_bool(
+            "ANTHROPIC_KEY_HAS_ZDR", self.anthropic_key_has_zdr
+        )
         for key in self._JSON_KEYS:
             setattr(self, key, self._env_override(key))
 
@@ -209,6 +220,20 @@ class Settings:
             raise ValueError("overview.months must be at least 2, top_merchants at least 1")
         if self.recurring_min_months < 2:
             raise ValueError("recurring.min_months must be at least 2")
+        self._validate_model()
+        if self.imports_keep_minutes < 5 or self.imports_max_pending < 1:
+            raise ValueError("imports.keep_minutes must be at least 5, max_pending at least 1")
+
+    def _validate_model(self) -> None:
+        """The provider and model must be ones resources/ai_providers.json offers."""
+        # pylint: disable=import-outside-toplevel
+        from services.catalog import provider
+        from services.errors import UnknownModel, UnknownProvider
+
+        try:
+            provider(self.ai_provider).model(self.ai_model)
+        except (UnknownProvider, UnknownModel) as error:
+            raise ValueError(f"ai.provider / ai.model aren't offered: {error}") from error
 
     def _validate_production(self) -> None:
         if len(self.session_secret) < 32 or len(self.encryption_secret) < 32:

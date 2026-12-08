@@ -11,6 +11,7 @@ from dependencies import (
     get_session_token,
     get_settings,
     logger,
+    get_pending_imports,
 )
 from models.auth import AuthOptionsResponse, DevLoginRequest
 from models.errors import error_responses
@@ -23,6 +24,7 @@ from services.auth_types import DevLogin
 from services.errors import GoogleSignInFailed, SignUpClosed
 from services.google_identity import GoogleIdentity, GoogleSignIn
 from services.oauth_attempt import OAuthAttempt
+from services.pending_imports import PendingImports
 from settings import Settings
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
@@ -123,7 +125,11 @@ async def log_out(
     token: str | None = Depends(get_session_token),
     auth: AuthService = Depends(get_auth_service),
     settings: Settings = Depends(get_settings),
+    pending_imports: PendingImports = Depends(get_pending_imports),
 ) -> None:
-    """End the session. Always succeeds, even without one."""
+    """End the session, and forget any import still waiting. Always succeeds, even without one."""
+    user_id = await auth.user_id_of(token)
+    if user_id is not None:
+        pending_imports.forget_user(user_id)
     await auth.log_out(token)
     clear_session_cookie(response, settings)

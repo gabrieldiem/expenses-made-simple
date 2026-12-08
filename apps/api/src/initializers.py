@@ -22,8 +22,11 @@ def init_logger(settings: Settings) -> Logger:
     root_logger.handlers.clear()
     root_logger.addHandler(handler)
 
-    # Silence httpx's per-request INFO lines; WARNING+ still surfaces.
-    logging.getLogger("httpx").setLevel(logging.WARNING)
+    # Never log what goes to or comes from the AI: the SDK logs request and response bodies at
+    # DEBUG (ANTHROPIC_LOG=debug), and the HTTP clients log every request at INFO. Pinned here so
+    # neither LOG_LEVEL nor ANTHROPIC_LOG can turn them on. pypdf warns quoting document parts.
+    for name in ("httpx", "httpx2", "anthropic", "anthropic._base_client", "pypdf"):
+        logging.getLogger(name).setLevel(logging.ERROR)
     # Alembic announces every autogenerate plugin at import time; WARNING+ still surfaces.
     logging.getLogger("alembic.runtime.plugins").setLevel(logging.WARNING)
 

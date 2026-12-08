@@ -14,12 +14,14 @@ from pathlib import Path
 from typing import Any
 
 from db.repositories.exchange_rate_repository import ExchangeRateRepository
+from db.repositories.merchant_descriptor_repository import MerchantDescriptorRepository
 from db.repositories.merchant_repository import MerchantRepository
 from db.repositories.merchant_rule_repository import MerchantRuleRepository
 from db.repositories.payment_method_repository import PaymentMethodRepository
 from db.repositories.transaction_repository import TransactionRepository
 from db.repositories.user_repository import UserRepository
 from db.tables.merchant import Merchant
+from db.tables.merchant_descriptor import MerchantDescriptor
 from db.tables.merchant_rule import MerchantRule
 from db.tables.payment_method import PaymentMethod
 from db.tables.transaction import Transaction
@@ -44,9 +46,19 @@ class DemoRepositories:
     users: UserRepository
     methods: PaymentMethodRepository
     merchants: MerchantRepository
+    descriptors: MerchantDescriptorRepository
     transactions: TransactionRepository
     rates: ExchangeRateRepository
     rules: MerchantRuleRepository
+
+
+@dataclass(frozen=True, slots=True)
+class _DemoMerchant:
+    """A merchant the seed made, its descriptors, and its line in demo.json."""
+
+    merchant: Merchant
+    descriptors: list[MerchantDescriptor]
+    item: dict[str, Any]
 
 
 @dataclass(frozen=True, slots=True)
@@ -101,23 +113,32 @@ class DemoSeedService:
             )
         return out
 
-    async def _add_merchants(self, user: User) -> list[tuple[Merchant, dict[str, Any]]]:
+    async def _add_merchants(self, user: User) -> list[_DemoMerchant]:
         out = []
         for item in self._data["merchants"]:
-            descriptor = item["descriptor"]
             merchant = await self._repos.merchants.add(
                 Merchant(
                     user_id=user.id,
-                    descriptor=descriptor,
-                    descriptor_key=descriptor_key(descriptor) if descriptor else None,
                     name=item["name"],
                     category=item["category"],
                     status=item["status"],
                     confidence=item["confidence"],
                     reason=item.get("reason", ""),
+                    emoji=item.get("emoji"),
                 )
             )
-            out.append((merchant, item))
+            descriptors = [
+                await self._repos.descriptors.add(
+                    MerchantDescriptor(
+                        user_id=user.id,
+                        merchant_id=merchant.id,
+                        descriptor=text,
+                        descriptor_key=descriptor_key(text),
+                    )
+                )
+                for text in item["descriptors"]
+            ]
+            out.append(_DemoMerchant(merchant, descriptors, item))
         return out
 
     def _months(self) -> list[date]:
@@ -133,7 +154,7 @@ class DemoSeedService:
     async def _add_purchases(
         self,
         user: User,
-        merchants: list[tuple[Merchant, dict[str, Any]]],
+        merchants: list["_DemoMerchant"],
         methods: dict[str, PaymentMethod],
     ) -> int:
         rng = random.Random(self._data["seed"])
@@ -143,21 +164,24 @@ class DemoSeedService:
         count = 0
         while day <= today:
             busy = (1.4 if day.weekday() in _WEEKEND else 0.82) * season[month_start(day)]
-            for merchant, item in merchants:
+            for demo in merchants:
+                item = demo.item
                 amount = _amount_on(day, item, rng, busy)
                 if amount is None:
                     continue
+                descriptor = rng.choice(demo.descriptors) if demo.descriptors else None
                 await self._repos.transactions.add(
                     Transaction(
                         user_id=user.id,
-                        merchant_id=merchant.id,
+                        merchant_id=demo.merchant.id,
+                        descriptor_id=descriptor.id if descriptor else None,
                         occurred_on=day,
                         amount_minor=amount,
                         currency=item.get("currency", "ARS"),
                         payment_method_id=_method_for(item, methods, rng).id,
                         category=None,
                         note="",
-                        source="manual" if item["descriptor"] is None else "demo",
+                        source="demo" if demo.descriptors else "manual",
                     )
                 )
                 count += 1

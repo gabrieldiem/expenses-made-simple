@@ -9,6 +9,7 @@ from db.repositories.exchange_rate_repository import ExchangeRateRepository
 from db.repositories.merchant_repository import MerchantRepository
 from db.repositories.transaction_repository import TransactionRepository
 from db.tables.merchant import Merchant
+from db.tables.merchant_descriptor import MerchantDescriptor
 from db.tables.transaction import Transaction
 from db.tables.user import User
 from services.catalog import check_category
@@ -36,6 +37,7 @@ class TransactionView:
     category: str
     trust: str
     value: int | None
+    descriptor: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -98,13 +100,16 @@ class TransactionService:
         currency: str,
         rates: RateTable,
         ask_below: int,
+        descriptor: MerchantDescriptor | None = None,
     ) -> TransactionView:
+        # pylint: disable=too-many-arguments,too-many-positional-arguments
         return TransactionView(
             transaction=transaction,
             merchant=merchant,
             category=category_of(transaction, merchant),
             trust="you" if transaction.source == "manual" else trust_of(merchant, ask_below),
             value=converted(transaction, currency, rates),
+            descriptor=descriptor.descriptor if descriptor else None,
         )
 
     async def month(self, user: User, query: MonthQuery, ask_below: int) -> list[TransactionView]:
@@ -113,8 +118,10 @@ class TransactionService:
         rates = await self._rates.table_for(user.id)
         text = query.text.strip().lower()
         views = [
-            self._view(t, m, query.currency, rates, ask_below)
-            for t, m in await self._transactions.between(user.id, query.month, end)
+            self._view(t, m, query.currency, rates, ask_below, d)
+            for t, m, d in await self._transactions.between_with_descriptors(
+                user.id, query.month, end
+            )
         ]
         return [
             v
@@ -145,8 +152,6 @@ class TransactionService:
         return await self._merchants.add(
             Merchant(
                 user_id=user.id,
-                descriptor=None,
-                descriptor_key=None,
                 name=name,
                 category=purchase.category,
                 status=CONFIRMED,
@@ -246,7 +251,6 @@ class TransactionService:
 
 
 def _searchable(view: TransactionView) -> str:
-    merchant = view.merchant
     return " ".join(
-        [merchant.name, merchant.descriptor or "", view.transaction.note, view.category]
+        [view.merchant.name, view.descriptor or "", view.transaction.note, view.category]
     ).lower()

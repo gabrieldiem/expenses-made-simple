@@ -8,8 +8,10 @@ from models.catalog import (
     AiProviderResponse,
     CatalogResponse,
     CategoryResponse,
+    PricingResponse,
 )
-from services.catalog import load_categories, load_providers, unsorted_category
+from models.mappers import money_text
+from services.catalog import AiModel, load_categories, load_providers, unsorted_category
 from settings import Settings
 
 router = APIRouter(prefix="/catalog", tags=["Catalog"])
@@ -28,10 +30,28 @@ async def catalog(settings: Settings = Depends(get_settings)) -> CatalogResponse
                 id=p.id,
                 name=p.name,
                 key_hint=p.key_hint,
-                models=[AiModelResponse(id=m.id, label=m.label, tier=m.tier) for m in p.models],
+                model=_model(p.model(settings.ai_model)),
                 server_key=p.id in server_keys,
+                server_key_has_zdr=p.id in server_keys and settings.anthropic_key_has_zdr,
             )
             for p in load_providers()
+            if p.id == settings.ai_provider
         ],
         max_file_mb=settings.ai_max_file_mb,
+        require_zdr=settings.ai_require_zdr,
+    )
+
+
+def _model(model: AiModel) -> AiModelResponse:
+    p = model.prices
+    return AiModelResponse(
+        id=model.id,
+        label=model.label,
+        prices=PricingResponse(
+            input_per_mtok=money_text(p.input_per_mtok),
+            output_per_mtok=money_text(p.output_per_mtok),
+            long_context_tokens=p.long_context_tokens,
+            long_input_per_mtok=money_text(p.long_input_per_mtok),
+            long_output_per_mtok=money_text(p.long_output_per_mtok),
+        ),
     )

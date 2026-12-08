@@ -13,7 +13,7 @@ async def test_a_purchase_typed_by_hand_is_yours_and_remembers_its_merchant(
 ):
     first = await add_purchase(client, merchant_name="Feria del barrio", note="  tomatoes ")
     assert first["trust"] == "you" and first["note"] == "tomatoes"
-    assert first["merchant"]["status"] == "confirmed" and first["merchant"]["descriptor"] is None
+    assert first["merchant"]["status"] == "confirmed" and first["descriptor"] is None
     second = await add_purchase(client, merchant_name="feria DEL barrio", amount_minor=500_000)
     assert second["merchant"]["id"] == first["merchant"]["id"]
 

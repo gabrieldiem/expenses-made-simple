@@ -1,6 +1,5 @@
-"""Run the reader after the upload has answered, in a session of its own."""
+"""Run the reader after the upload has answered, in a database session of its own."""
 
-import uuid
 from collections.abc import Callable
 from contextlib import AbstractAsyncContextManager
 from logging import Logger
@@ -8,6 +7,8 @@ from logging import Logger
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from services.import_reader import ImportReader
+from services.pending_imports import PendingImport
+from services.statement_files import StatementFile
 
 SessionScope = Callable[[], AbstractAsyncContextManager[AsyncSession]]
 ReaderFactory = Callable[[AsyncSession], ImportReader]
@@ -21,13 +22,15 @@ class ImportJobs:
         self._build_reader = build_reader
         self._logger = logger
 
-    async def read(self, import_id: uuid.UUID) -> None:
-        """Read one import and commit what happened, even a failure."""
+    async def read(self, item: PendingImport, upload: StatementFile) -> None:
+        """Read one import and commit what it cost. The upload goes out of scope when this
+        returns, which is the only place it ever was."""
         try:
             async with self._sessions() as session:
-                await self._build_reader(session).process(import_id)
+                await self._build_reader(session).process(item, upload)
                 await session.commit()
-        except Exception:  # pylint: disable=broad-exception-caught
-            # A background task has nobody to raise to: log it, and the import stays in
-            # `reading` until it's discarded or cleaned up.
-            self._logger.exception("Reading import %s crashed", import_id)
+        except Exception as error:  # pylint: disable=broad-exception-caught
+            # Nobody to raise to. Log the type only: a message could quote the statement.
+            self._logger.error("Reading import %s crashed: %s", item.id, type(error).__name__)
+            item.status, item.error_code = "failed", "unexpected"
+            item.forget_content()

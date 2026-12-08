@@ -13,9 +13,10 @@ class MerchantRef(BaseModel):
 
     id: str
     name: str
-    descriptor: str | None
     status: str
     confidence: int
+    emoji: str | None
+    logo_version: int | None
 
 
 class TransactionResponse(BaseModel):
@@ -29,6 +30,8 @@ class TransactionResponse(BaseModel):
     currency: str
     value: int | None
     merchant: MerchantRef
+    # The statement line it came from; null when typed in by hand.
+    descriptor: str | None
     category: str
     trust: Trust
     payment_method_id: str | None

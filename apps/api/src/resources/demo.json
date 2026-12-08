@@ -7,7 +7,8 @@
     "city": "Buenos Aires, Argentina",
     "statement_language": "Spanish",
     "banks": "Visa Galicia, Mastercard BBVA",
-    "about": "I work remotely in software and pay for a few tools in US dollars. Day to day I pay by card or Mercado Pago QR."
+    "about": "I work remotely in software and pay for a few tools in US dollars. Day to day I pay by card or Mercado Pago QR.",
+    "number_format": "es-AR"
   },
   "rules": [
     "“MERPAGO*” is a Mercado Pago payment. The text after the asterisk is the seller, squeezed together.",
@@ -15,53 +16,589 @@
     "A suffix like “C.03/06” means installment 3 of 6, not a new purchase."
   ],
   "payment_methods": [
-    { "name": "Visa Galicia", "kind": "card" },
-    { "name": "Mastercard BBVA", "kind": "card" },
-    { "name": "Cash", "kind": "cash" }
+    {
+      "name": "Visa Galicia",
+      "kind": "card"
+    },
+    {
+      "name": "Mastercard BBVA",
+      "kind": "card"
+    },
+    {
+      "name": "Cash",
+      "kind": "cash"
+    }
   ],
   "rate_this_month": 1450,
   "rate_monthly_change_pct": 2.3,
   "months": 6,
   "seed": 11,
   "merchants": [
-    { "descriptor": "COTO CICSA SUC 112", "name": "Coto", "category": "groceries", "status": "confirmed", "confidence": 100, "pattern": { "per_month": 5, "low": 18000, "high": 120000 } },
-    { "descriptor": "CARREFOUR EXPRESS 0412", "name": "Carrefour Express", "category": "groceries", "status": "confirmed", "confidence": 100, "pattern": { "per_month": 4, "low": 9000, "high": 60000 } },
-    { "descriptor": "JUMBO PALERMO", "name": "Jumbo", "category": "groceries", "status": "guessed", "confidence": 96, "pattern": { "per_month": 1.2, "low": 60000, "high": 220000 } },
-    { "descriptor": "DIA TIENDA 2291", "name": "Día", "category": "groceries", "status": "guessed", "confidence": 95, "pattern": { "per_month": 2, "low": 8000, "high": 40000 } },
-    { "descriptor": "MERPAGO*VERDULERIALUIS", "name": "Verdulería Luis", "category": "groceries", "status": "guessed", "confidence": 78, "pattern": { "per_month": 3, "low": 6000, "high": 25000 }, "reason": "“MERPAGO*” is a Mercado Pago payment and the rest reads as “Verdulería Luis”, a greengrocer." },
-    { "descriptor": "CAFE MARTINEZ SUC 48", "name": "Café Martínez", "category": "dining", "status": "confirmed", "confidence": 100, "pattern": { "per_month": 8, "low": 4500, "high": 11000 } },
-    { "descriptor": "PEDIDOSYA*MOSTAZA", "name": "PedidosYa", "category": "dining", "status": "confirmed", "confidence": 100, "pattern": { "per_month": 5, "low": 12000, "high": 38000 } },
-    { "descriptor": "DLO*RAPPI", "name": "Rappi", "category": "dining", "status": "guessed", "confidence": 93, "pattern": { "per_month": 3, "low": 14000, "high": 42000 } },
-    { "descriptor": "MERPAGO*LAFAROLADEPAL", "name": "La Farola de Palermo", "category": "dining", "status": "guessed", "confidence": 71, "pattern": { "per_month": 2, "low": 28000, "high": 95000 }, "reason": "A Mercado Pago payment. “LAFAROLADEPAL” looks like La Farola de Palermo, a restaurant, but the name is cut short." },
-    { "descriptor": "FREDDO SA 0077", "name": "Freddo", "category": "dining", "status": "guessed", "confidence": 97, "pattern": { "per_month": 2, "low": 7000, "high": 16000 } },
-    { "descriptor": "SUBE CARGA ELECTRONICA", "name": "SUBE top-up", "category": "transport", "status": "confirmed", "confidence": 100, "pattern": { "per_month": 3, "low": 5000, "high": 15000 } },
-    { "descriptor": "DLO*UBER RIDES", "name": "Uber", "category": "transport", "status": "confirmed", "confidence": 100, "pattern": { "per_month": 6, "low": 4500, "high": 19000 } },
-    { "descriptor": "YPF 4127 PALERMO", "name": "YPF", "category": "transport", "status": "guessed", "confidence": 96, "pattern": { "per_month": 2.5, "low": 35000, "high": 75000 } },
-    { "descriptor": "CABIFY *VIAJE", "name": "Cabify", "category": "transport", "status": "guessed", "confidence": 95, "pattern": { "per_month": 2, "low": 5000, "high": 17000 } },
-    { "descriptor": "MERCADOLIBRE", "name": "Mercado Libre", "category": "shopping", "status": "confirmed", "confidence": 100, "pattern": { "per_month": 5, "low": 12000, "high": 180000 } },
-    { "descriptor": "AMZN Mktp US*2K4L87QZ1", "name": "Amazon", "category": "shopping", "status": "confirmed", "confidence": 100, "currency": "USD", "pattern": { "per_month": 1.3, "low": 12, "high": 95 } },
-    { "descriptor": "ZARA ALTO PALERMO", "name": "Zara", "category": "shopping", "status": "guessed", "confidence": 97, "pattern": { "per_month": 0.6, "low": 45000, "high": 190000 } },
-    { "descriptor": "STEAMGAMES.COM 4259522", "name": "Steam", "category": "shopping", "status": "guessed", "confidence": 96, "currency": "USD", "pattern": { "per_month": 0.8, "low": 5, "high": 45 } },
-    { "descriptor": "MERPAGO*KDSGN", "name": "Online shop via Mercado Pago", "category": "shopping", "status": "guessed", "confidence": 52, "pattern": { "per_month": 0.7, "low": 9000, "high": 40000 }, "reason": "A Mercado Pago payment to a seller called “KDSGN”. It reads like a small design shop, but I can’t tell what it sells." },
-    { "descriptor": "DLO*NETFLIX", "name": "Netflix", "category": "subscriptions", "status": "confirmed", "confidence": 100, "pattern": { "day": 4, "amount": 15999 } },
-    { "descriptor": "DLO*SPOTIFY", "name": "Spotify", "category": "subscriptions", "status": "confirmed", "confidence": 100, "pattern": { "day": 11, "amount": 5999 } },
-    { "descriptor": "APPLE.COM/BILL", "name": "iCloud+", "category": "subscriptions", "status": "guessed", "confidence": 62, "currency": "USD", "pattern": { "day": 17, "amount": 9.99 }, "reason": "Apple bills every service under this one descriptor. US$ 9,99 on the same day each month fits iCloud+ 2TB, but it could be another Apple subscription." },
-    { "descriptor": "OPENAI *CHATGPT SUBSCR", "name": "ChatGPT Plus", "category": "subscriptions", "status": "guessed", "confidence": 97, "currency": "USD", "pattern": { "day": 22, "amount": 20 } },
-    { "descriptor": "GITHUB, INC.", "name": "GitHub Copilot", "category": "subscriptions", "status": "guessed", "confidence": 86, "currency": "USD", "pattern": { "day": 3, "amount": 10 }, "reason": "GitHub is named directly. US$ 10 a month matches Copilot, though it could be another GitHub plan." },
-    { "descriptor": "GOOGLE *YouTubePremium", "name": "YouTube Premium", "category": "subscriptions", "status": "guessed", "confidence": 97, "pattern": { "day": 1, "amount": 6899 } },
-    { "descriptor": "FARMACITY 215", "name": "Farmacity", "category": "health", "status": "confirmed", "confidence": 100, "pattern": { "per_month": 2.5, "low": 6000, "high": 45000 } },
-    { "descriptor": "MEGATLON CUOTA SOCIAL", "name": "Megatlon", "category": "health", "status": "guessed", "confidence": 94, "pattern": { "day": 15, "amount": 62000 } },
-    { "descriptor": "OSDE BINARIO", "name": "OSDE", "category": "health", "status": "confirmed", "confidence": 100, "pattern": { "day": 5, "amount": 198000 } },
-    { "descriptor": "PERSONAL FLOW", "name": "Personal Flow", "category": "home", "status": "guessed", "confidence": 97, "pattern": { "day": 6, "amount": 42500 } },
-    { "descriptor": "EDENOR SA", "name": "Edenor", "category": "home", "status": "guessed", "confidence": 97, "pattern": { "day": 19, "low": 42000, "high": 52000 } },
-    { "descriptor": "METROGAS", "name": "Metrogas", "category": "home", "status": "guessed", "confidence": 96, "pattern": { "day": 21, "low": 22000, "high": 28000 } },
-    { "descriptor": "MOVISTAR ARG", "name": "Movistar", "category": "home", "status": "confirmed", "confidence": 100, "pattern": { "day": 13, "amount": 24900 } },
-    { "descriptor": "AEROLINEAS ARG 0442341889", "name": "Aerolíneas Argentinas", "category": "travel", "status": "confirmed", "confidence": 100, "pattern": { "per_month": 0.4, "low": 140000, "high": 520000 } },
-    { "descriptor": "AIRBNB * HMK4X2P9", "name": "Airbnb", "category": "travel", "status": "guessed", "confidence": 97, "currency": "USD", "pattern": { "per_month": 0.3, "low": 90, "high": 420 } },
-    { "descriptor": "DESPEGAR.COM", "name": "Despegar", "category": "travel", "status": "guessed", "confidence": 96, "pattern": { "per_month": 0.2, "low": 180000, "high": 600000 } },
-    { "descriptor": "MERPAGO*4417QR", "name": "Corner kiosk", "category": "unsorted", "status": "unknown", "confidence": 38, "pattern": { "per_month": 2.4, "low": 2500, "high": 12000 }, "reason": "A Mercado Pago QR payment with only a number for a name. Small, frequent amounts suggest a kiosk or corner shop, but that is a guess." },
-    { "descriptor": "TRANSF 0000384 CVU", "name": "Transfer to a person", "category": "unsorted", "status": "unknown", "confidence": 20, "pattern": { "per_month": 0.8, "low": 20000, "high": 90000 }, "reason": "This is a transfer to someone’s account. Only you know what it was for." },
-    { "descriptor": "PAYU*AR 8841 22B", "name": "Unknown online payment", "category": "unsorted", "status": "unknown", "confidence": 28, "pattern": { "per_month": 1.5, "low": 3000, "high": 15000 }, "reason": "PayU is a payment processor. Nothing in the descriptor says which shop was behind it." },
-    { "descriptor": null, "name": "Feria del barrio", "category": "groceries", "status": "confirmed", "confidence": 100, "paid_with": "Cash", "pattern": { "per_month": 2, "low": 6000, "high": 22000 } }
+    {
+      "name": "Coto",
+      "category": "groceries",
+      "status": "confirmed",
+      "confidence": 100,
+      "pattern": {
+        "per_month": 5,
+        "low": 18000,
+        "high": 120000
+      },
+      "descriptors": [
+        "COTO CICSA SUC 112",
+        "COTO CICSA SUC 87"
+      ],
+      "emoji": "🛒"
+    },
+    {
+      "name": "Carrefour Express",
+      "category": "groceries",
+      "status": "confirmed",
+      "confidence": 100,
+      "pattern": {
+        "per_month": 4,
+        "low": 9000,
+        "high": 60000
+      },
+      "descriptors": [
+        "CARREFOUR EXPRESS 0412",
+        "CARREFOUR EXPRESS 0377"
+      ]
+    },
+    {
+      "name": "Jumbo",
+      "category": "groceries",
+      "status": "guessed",
+      "confidence": 96,
+      "pattern": {
+        "per_month": 1.2,
+        "low": 60000,
+        "high": 220000
+      },
+      "descriptors": [
+        "JUMBO PALERMO"
+      ]
+    },
+    {
+      "name": "Día",
+      "category": "groceries",
+      "status": "guessed",
+      "confidence": 95,
+      "pattern": {
+        "per_month": 2,
+        "low": 8000,
+        "high": 40000
+      },
+      "descriptors": [
+        "DIA TIENDA 2291"
+      ]
+    },
+    {
+      "name": "Verdulería Luis",
+      "category": "groceries",
+      "status": "guessed",
+      "confidence": 78,
+      "pattern": {
+        "per_month": 3,
+        "low": 6000,
+        "high": 25000
+      },
+      "reason": "“MERPAGO*” is a Mercado Pago payment and the rest reads as “Verdulería Luis”, a greengrocer.",
+      "descriptors": [
+        "MERPAGO*VERDULERIALUIS"
+      ]
+    },
+    {
+      "name": "Café Martínez",
+      "category": "dining",
+      "status": "confirmed",
+      "confidence": 100,
+      "pattern": {
+        "per_month": 8,
+        "low": 4500,
+        "high": 11000
+      },
+      "descriptors": [
+        "CAFE MARTINEZ SUC 48",
+        "CAFE MARTINEZ SUC 112",
+        "CAFE MARTINEZ PALERMO"
+      ],
+      "emoji": "☕"
+    },
+    {
+      "name": "PedidosYa",
+      "category": "dining",
+      "status": "confirmed",
+      "confidence": 100,
+      "pattern": {
+        "per_month": 5,
+        "low": 12000,
+        "high": 38000
+      },
+      "descriptors": [
+        "PEDIDOSYA*MOSTAZA"
+      ]
+    },
+    {
+      "name": "Rappi",
+      "category": "dining",
+      "status": "guessed",
+      "confidence": 93,
+      "pattern": {
+        "per_month": 3,
+        "low": 14000,
+        "high": 42000
+      },
+      "descriptors": [
+        "DLO*RAPPI"
+      ]
+    },
+    {
+      "name": "La Farola de Palermo",
+      "category": "dining",
+      "status": "guessed",
+      "confidence": 71,
+      "pattern": {
+        "per_month": 2,
+        "low": 28000,
+        "high": 95000
+      },
+      "reason": "A Mercado Pago payment. “LAFAROLADEPAL” looks like La Farola de Palermo, a restaurant, but the name is cut short.",
+      "descriptors": [
+        "MERPAGO*LAFAROLADEPAL"
+      ]
+    },
+    {
+      "name": "Freddo",
+      "category": "dining",
+      "status": "guessed",
+      "confidence": 97,
+      "pattern": {
+        "per_month": 2,
+        "low": 7000,
+        "high": 16000
+      },
+      "descriptors": [
+        "FREDDO SA 0077"
+      ]
+    },
+    {
+      "name": "SUBE top-up",
+      "category": "transport",
+      "status": "confirmed",
+      "confidence": 100,
+      "pattern": {
+        "per_month": 3,
+        "low": 5000,
+        "high": 15000
+      },
+      "descriptors": [
+        "SUBE CARGA ELECTRONICA"
+      ]
+    },
+    {
+      "name": "Uber",
+      "category": "transport",
+      "status": "confirmed",
+      "confidence": 100,
+      "pattern": {
+        "per_month": 6,
+        "low": 4500,
+        "high": 19000
+      },
+      "descriptors": [
+        "DLO*UBER RIDES"
+      ],
+      "emoji": "🚗"
+    },
+    {
+      "name": "YPF",
+      "category": "transport",
+      "status": "guessed",
+      "confidence": 96,
+      "pattern": {
+        "per_month": 2.5,
+        "low": 35000,
+        "high": 75000
+      },
+      "descriptors": [
+        "YPF 4127 PALERMO",
+        "YPF 3310 BELGRANO"
+      ],
+      "emoji": "⛽"
+    },
+    {
+      "name": "Cabify",
+      "category": "transport",
+      "status": "guessed",
+      "confidence": 95,
+      "pattern": {
+        "per_month": 2,
+        "low": 5000,
+        "high": 17000
+      },
+      "descriptors": [
+        "CABIFY *VIAJE"
+      ]
+    },
+    {
+      "name": "Mercado Libre",
+      "category": "shopping",
+      "status": "confirmed",
+      "confidence": 100,
+      "pattern": {
+        "per_month": 5,
+        "low": 12000,
+        "high": 180000
+      },
+      "descriptors": [
+        "MERCADOLIBRE"
+      ],
+      "emoji": "📦"
+    },
+    {
+      "name": "Amazon",
+      "category": "shopping",
+      "status": "confirmed",
+      "confidence": 100,
+      "currency": "USD",
+      "pattern": {
+        "per_month": 1.3,
+        "low": 12,
+        "high": 95
+      },
+      "descriptors": [
+        "AMZN Mktp US*2K4L87QZ1"
+      ]
+    },
+    {
+      "name": "Zara",
+      "category": "shopping",
+      "status": "guessed",
+      "confidence": 97,
+      "pattern": {
+        "per_month": 0.6,
+        "low": 45000,
+        "high": 190000
+      },
+      "descriptors": [
+        "ZARA ALTO PALERMO"
+      ]
+    },
+    {
+      "name": "Steam",
+      "category": "shopping",
+      "status": "guessed",
+      "confidence": 96,
+      "currency": "USD",
+      "pattern": {
+        "per_month": 0.8,
+        "low": 5,
+        "high": 45
+      },
+      "descriptors": [
+        "STEAMGAMES.COM 4259522"
+      ]
+    },
+    {
+      "name": "Online shop via Mercado Pago",
+      "category": "shopping",
+      "status": "guessed",
+      "confidence": 52,
+      "pattern": {
+        "per_month": 0.7,
+        "low": 9000,
+        "high": 40000
+      },
+      "reason": "A Mercado Pago payment to a seller called “KDSGN”. It reads like a small design shop, but I can’t tell what it sells.",
+      "descriptors": [
+        "MERPAGO*KDSGN"
+      ]
+    },
+    {
+      "name": "Netflix",
+      "category": "subscriptions",
+      "status": "confirmed",
+      "confidence": 100,
+      "pattern": {
+        "day": 4,
+        "amount": 15999
+      },
+      "descriptors": [
+        "DLO*NETFLIX"
+      ],
+      "emoji": "🎬"
+    },
+    {
+      "name": "Spotify",
+      "category": "subscriptions",
+      "status": "confirmed",
+      "confidence": 100,
+      "pattern": {
+        "day": 11,
+        "amount": 5999
+      },
+      "descriptors": [
+        "DLO*SPOTIFY"
+      ],
+      "emoji": "🎵"
+    },
+    {
+      "name": "iCloud+",
+      "category": "subscriptions",
+      "status": "guessed",
+      "confidence": 62,
+      "currency": "USD",
+      "pattern": {
+        "day": 17,
+        "amount": 9.99
+      },
+      "reason": "Apple bills every service under this one descriptor. US$ 9,99 on the same day each month fits iCloud+ 2TB, but it could be another Apple subscription.",
+      "descriptors": [
+        "APPLE.COM/BILL"
+      ]
+    },
+    {
+      "name": "ChatGPT Plus",
+      "category": "subscriptions",
+      "status": "guessed",
+      "confidence": 97,
+      "currency": "USD",
+      "pattern": {
+        "day": 22,
+        "amount": 20
+      },
+      "descriptors": [
+        "OPENAI *CHATGPT SUBSCR"
+      ]
+    },
+    {
+      "name": "GitHub Copilot",
+      "category": "subscriptions",
+      "status": "guessed",
+      "confidence": 86,
+      "currency": "USD",
+      "pattern": {
+        "day": 3,
+        "amount": 10
+      },
+      "reason": "GitHub is named directly. US$ 10 a month matches Copilot, though it could be another GitHub plan.",
+      "descriptors": [
+        "GITHUB, INC."
+      ]
+    },
+    {
+      "name": "YouTube Premium",
+      "category": "subscriptions",
+      "status": "guessed",
+      "confidence": 97,
+      "pattern": {
+        "day": 1,
+        "amount": 6899
+      },
+      "descriptors": [
+        "GOOGLE *YouTubePremium"
+      ]
+    },
+    {
+      "name": "Farmacity",
+      "category": "health",
+      "status": "confirmed",
+      "confidence": 100,
+      "pattern": {
+        "per_month": 2.5,
+        "low": 6000,
+        "high": 45000
+      },
+      "descriptors": [
+        "FARMACITY 215",
+        "FARMACITY 98",
+        "FARMACITY SUC CABILDO"
+      ],
+      "emoji": "💊"
+    },
+    {
+      "name": "Megatlon",
+      "category": "health",
+      "status": "guessed",
+      "confidence": 94,
+      "pattern": {
+        "day": 15,
+        "amount": 62000
+      },
+      "descriptors": [
+        "MEGATLON CUOTA SOCIAL"
+      ]
+    },
+    {
+      "name": "OSDE",
+      "category": "health",
+      "status": "confirmed",
+      "confidence": 100,
+      "pattern": {
+        "day": 5,
+        "amount": 198000
+      },
+      "descriptors": [
+        "OSDE BINARIO"
+      ],
+      "emoji": "🩺"
+    },
+    {
+      "name": "Personal Flow",
+      "category": "home",
+      "status": "guessed",
+      "confidence": 97,
+      "pattern": {
+        "day": 6,
+        "amount": 42500
+      },
+      "descriptors": [
+        "PERSONAL FLOW"
+      ]
+    },
+    {
+      "name": "Edenor",
+      "category": "home",
+      "status": "guessed",
+      "confidence": 97,
+      "pattern": {
+        "day": 19,
+        "low": 42000,
+        "high": 52000
+      },
+      "descriptors": [
+        "EDENOR SA"
+      ]
+    },
+    {
+      "name": "Metrogas",
+      "category": "home",
+      "status": "guessed",
+      "confidence": 96,
+      "pattern": {
+        "day": 21,
+        "low": 22000,
+        "high": 28000
+      },
+      "descriptors": [
+        "METROGAS"
+      ]
+    },
+    {
+      "name": "Movistar",
+      "category": "home",
+      "status": "confirmed",
+      "confidence": 100,
+      "pattern": {
+        "day": 13,
+        "amount": 24900
+      },
+      "descriptors": [
+        "MOVISTAR ARG"
+      ]
+    },
+    {
+      "name": "Aerolíneas Argentinas",
+      "category": "travel",
+      "status": "confirmed",
+      "confidence": 100,
+      "pattern": {
+        "per_month": 0.4,
+        "low": 140000,
+        "high": 520000
+      },
+      "descriptors": [
+        "AEROLINEAS ARG 0442341889"
+      ],
+      "emoji": "✈️"
+    },
+    {
+      "name": "Airbnb",
+      "category": "travel",
+      "status": "guessed",
+      "confidence": 97,
+      "currency": "USD",
+      "pattern": {
+        "per_month": 0.3,
+        "low": 90,
+        "high": 420
+      },
+      "descriptors": [
+        "AIRBNB * HMK4X2P9"
+      ]
+    },
+    {
+      "name": "Despegar",
+      "category": "travel",
+      "status": "guessed",
+      "confidence": 96,
+      "pattern": {
+        "per_month": 0.2,
+        "low": 180000,
+        "high": 600000
+      },
+      "descriptors": [
+        "DESPEGAR.COM"
+      ]
+    },
+    {
+      "name": "Corner kiosk",
+      "category": "unsorted",
+      "status": "unknown",
+      "confidence": 38,
+      "pattern": {
+        "per_month": 2.4,
+        "low": 2500,
+        "high": 12000
+      },
+      "reason": "A Mercado Pago QR payment with only a number for a name. Small, frequent amounts suggest a kiosk or corner shop, but that is a guess.",
+      "descriptors": [
+        "MERPAGO*4417QR"
+      ]
+    },
+    {
+      "name": "Transfer to a person",
+      "category": "unsorted",
+      "status": "unknown",
+      "confidence": 20,
+      "pattern": {
+        "per_month": 0.8,
+        "low": 20000,
+        "high": 90000
+      },
+      "reason": "This is a transfer to someone’s account. Only you know what it was for.",
+      "descriptors": [
+        "TRANSF 0000384 CVU"
+      ]
+    },
+    {
+      "name": "Unknown online payment",
+      "category": "unsorted",
+      "status": "unknown",
+      "confidence": 28,
+      "pattern": {
+        "per_month": 1.5,
+        "low": 3000,
+        "high": 15000
+      },
+      "reason": "PayU is a payment processor. Nothing in the descriptor says which shop was behind it.",
+      "descriptors": [
+        "PAYU*AR 8841 22B"
+      ]
+    },
+    {
+      "name": "Feria del barrio",
+      "category": "groceries",
+      "status": "confirmed",
+      "confidence": 100,
+      "paid_with": "Cash",
+      "pattern": {
+        "per_month": 2,
+        "low": 6000,
+        "high": 22000
+      },
+      "descriptors": []
+    }
   ]
 }

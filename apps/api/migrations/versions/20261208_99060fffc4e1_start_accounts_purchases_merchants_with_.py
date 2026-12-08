@@ -1,17 +1,16 @@
-"""start: accounts, purchases, merchant memory, imports
+"""start: accounts, purchases, merchants with descriptors, AI usage
 
-Revision ID: ee26a654e93b
+Revision ID: 99060fffc4e1
 Revises:
-Create Date: 2026-12-08 03:12:13.289714+00:00
+Create Date: 2026-12-08 13:38:05.179221+00:00
 """
 
 from typing import Sequence, Union
 
 import sqlalchemy as sa
 from alembic import op
-from sqlalchemy.dialects import postgresql
 
-revision: str = "ee26a654e93b"
+revision: str = "99060fffc4e1"
 down_revision: Union[str, Sequence[str], None] = None
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
@@ -31,6 +30,7 @@ def upgrade() -> None:
         sa.Column("statement_language", sa.String(length=40), server_default="", nullable=False),
         sa.Column("banks", sa.String(length=120), server_default="", nullable=False),
         sa.Column("about", sa.Text(), server_default="", nullable=False),
+        sa.Column("number_format", sa.String(length=5), server_default="es-AR", nullable=False),
         sa.Column("rate_kind", sa.String(length=12), server_default="official", nullable=False),
         sa.Column(
             "created_at",
@@ -46,11 +46,10 @@ def upgrade() -> None:
         "ai_settings",
         sa.Column("user_id", sa.Uuid(), nullable=False),
         sa.Column("provider", sa.String(length=20), nullable=False),
-        sa.Column("reading_model", sa.String(length=60), nullable=False),
-        sa.Column("merchant_model", sa.String(length=60), nullable=False),
         sa.Column("ask_below", sa.SmallInteger(), nullable=False),
         sa.Column("api_key_encrypted", sa.Text(), nullable=True),
         sa.Column("api_key_hint", sa.String(length=8), nullable=True),
+        sa.Column("zdr_confirmed", sa.Boolean(), server_default="false", nullable=False),
         sa.Column(
             "updated_at",
             sa.DateTime(timezone=True),
@@ -62,6 +61,28 @@ def upgrade() -> None:
         ),
         sa.PrimaryKeyConstraint("user_id", name=op.f("pk_ai_settings")),
     )
+    op.create_table(
+        "ai_usage",
+        sa.Column("id", sa.Uuid(), nullable=False),
+        sa.Column("user_id", sa.Uuid(), nullable=False),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
+        sa.Column("model", sa.String(length=60), nullable=False),
+        sa.Column("job", sa.String(length=10), nullable=False),
+        sa.Column("key_source", sa.String(length=8), nullable=False),
+        sa.Column("input_tokens", sa.Integer(), nullable=False),
+        sa.Column("output_tokens", sa.Integer(), nullable=False),
+        sa.Column("cost_usd", sa.Numeric(precision=14, scale=8), nullable=False),
+        sa.ForeignKeyConstraint(
+            ["user_id"], ["users.id"], name=op.f("fk_ai_usage_user_id_users"), ondelete="CASCADE"
+        ),
+        sa.PrimaryKeyConstraint("id", name=op.f("pk_ai_usage")),
+    )
+    op.create_index(op.f("ix_ai_usage_user_id"), "ai_usage", ["user_id"], unique=False)
     op.create_table(
         "auth_sessions",
         sa.Column("token_hash", sa.String(length=64), nullable=False),
@@ -120,13 +141,14 @@ def upgrade() -> None:
         "merchants",
         sa.Column("id", sa.Uuid(), nullable=False),
         sa.Column("user_id", sa.Uuid(), nullable=False),
-        sa.Column("descriptor", sa.String(length=160), nullable=True),
-        sa.Column("descriptor_key", sa.String(length=160), nullable=True),
         sa.Column("name", sa.String(length=80), nullable=False),
         sa.Column("category", sa.String(length=24), nullable=False),
         sa.Column("status", sa.String(length=10), nullable=False),
         sa.Column("confidence", sa.SmallInteger(), nullable=False),
         sa.Column("reason", sa.String(length=400), server_default="", nullable=False),
+        sa.Column("emoji", sa.String(length=16), nullable=True),
+        sa.Column("logo", sa.LargeBinary(), nullable=True),
+        sa.Column("logo_version", sa.Integer(), nullable=True),
         sa.Column(
             "created_at",
             sa.DateTime(timezone=True),
@@ -138,7 +160,6 @@ def upgrade() -> None:
             ["user_id"], ["users.id"], name=op.f("fk_merchants_user_id_users"), ondelete="CASCADE"
         ),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_merchants")),
-        sa.UniqueConstraint("user_id", "descriptor_key", name=op.f("uq_merchants_user_id")),
     )
     op.create_index(op.f("ix_merchants_user_id"), "merchants", ["user_id"], unique=False)
     op.create_table(
@@ -166,38 +187,43 @@ def upgrade() -> None:
         op.f("ix_payment_methods_user_id"), "payment_methods", ["user_id"], unique=False
     )
     op.create_table(
-        "statement_imports",
+        "merchant_descriptors",
         sa.Column("id", sa.Uuid(), nullable=False),
         sa.Column("user_id", sa.Uuid(), nullable=False),
-        sa.Column("file_name", sa.String(length=200), nullable=False),
-        sa.Column("media_type", sa.String(length=60), nullable=False),
-        sa.Column("size_bytes", sa.Integer(), nullable=False),
-        sa.Column("file", sa.LargeBinary(), nullable=True),
-        sa.Column("status", sa.String(length=10), nullable=False),
-        sa.Column("error_code", sa.String(length=40), nullable=True),
-        sa.Column("markdown", sa.Text(), server_default="", nullable=False),
-        sa.Column(
-            "rows", postgresql.JSONB(astext_type=sa.Text()), server_default="[]", nullable=False
-        ),
-        sa.Column("added_count", sa.Integer(), server_default="0", nullable=False),
-        sa.Column("reading_model", sa.String(length=60), server_default="", nullable=False),
+        sa.Column("merchant_id", sa.Uuid(), nullable=False),
+        sa.Column("descriptor", sa.String(length=160), nullable=False),
+        sa.Column("descriptor_key", sa.String(length=160), nullable=False),
         sa.Column(
             "created_at",
             sa.DateTime(timezone=True),
             server_default=sa.text("now()"),
             nullable=False,
         ),
-        sa.Column("finished_at", sa.DateTime(timezone=True), nullable=True),
+        sa.ForeignKeyConstraint(
+            ["merchant_id"],
+            ["merchants.id"],
+            name=op.f("fk_merchant_descriptors_merchant_id_merchants"),
+            ondelete="CASCADE",
+        ),
         sa.ForeignKeyConstraint(
             ["user_id"],
             ["users.id"],
-            name=op.f("fk_statement_imports_user_id_users"),
+            name=op.f("fk_merchant_descriptors_user_id_users"),
             ondelete="CASCADE",
         ),
-        sa.PrimaryKeyConstraint("id", name=op.f("pk_statement_imports")),
+        sa.PrimaryKeyConstraint("id", name=op.f("pk_merchant_descriptors")),
+        sa.UniqueConstraint(
+            "user_id", "descriptor_key", name=op.f("uq_merchant_descriptors_user_id")
+        ),
     )
     op.create_index(
-        op.f("ix_statement_imports_user_id"), "statement_imports", ["user_id"], unique=False
+        op.f("ix_merchant_descriptors_merchant_id"),
+        "merchant_descriptors",
+        ["merchant_id"],
+        unique=False,
+    )
+    op.create_index(
+        op.f("ix_merchant_descriptors_user_id"), "merchant_descriptors", ["user_id"], unique=False
     )
     op.create_table(
         "transactions",
@@ -211,7 +237,7 @@ def upgrade() -> None:
         sa.Column("category", sa.String(length=24), nullable=True),
         sa.Column("note", sa.String(length=200), server_default="", nullable=False),
         sa.Column("source", sa.String(length=8), nullable=False),
-        sa.Column("import_id", sa.Uuid(), nullable=True),
+        sa.Column("descriptor_id", sa.Uuid(), nullable=True),
         sa.Column(
             "created_at",
             sa.DateTime(timezone=True),
@@ -219,9 +245,9 @@ def upgrade() -> None:
             nullable=False,
         ),
         sa.ForeignKeyConstraint(
-            ["import_id"],
-            ["statement_imports.id"],
-            name=op.f("fk_transactions_import_id_statement_imports"),
+            ["descriptor_id"],
+            ["merchant_descriptors.id"],
+            name=op.f("fk_transactions_descriptor_id_merchant_descriptors"),
             ondelete="SET NULL",
         ),
         sa.ForeignKeyConstraint(
@@ -258,8 +284,9 @@ def downgrade() -> None:
     op.drop_index("ix_transactions_user_day", table_name="transactions")
     op.drop_index(op.f("ix_transactions_merchant_id"), table_name="transactions")
     op.drop_table("transactions")
-    op.drop_index(op.f("ix_statement_imports_user_id"), table_name="statement_imports")
-    op.drop_table("statement_imports")
+    op.drop_index(op.f("ix_merchant_descriptors_user_id"), table_name="merchant_descriptors")
+    op.drop_index(op.f("ix_merchant_descriptors_merchant_id"), table_name="merchant_descriptors")
+    op.drop_table("merchant_descriptors")
     op.drop_index(op.f("ix_payment_methods_user_id"), table_name="payment_methods")
     op.drop_table("payment_methods")
     op.drop_index(op.f("ix_merchants_user_id"), table_name="merchants")
@@ -269,6 +296,8 @@ def downgrade() -> None:
     op.drop_table("exchange_rates")
     op.drop_index(op.f("ix_auth_sessions_user_id"), table_name="auth_sessions")
     op.drop_table("auth_sessions")
+    op.drop_index(op.f("ix_ai_usage_user_id"), table_name="ai_usage")
+    op.drop_table("ai_usage")
     op.drop_table("ai_settings")
     op.drop_table("users")
     # ### end Alembic commands ###

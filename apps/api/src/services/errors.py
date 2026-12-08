@@ -115,3 +115,40 @@ class AiRequestRejected(DomainError):
 
 class StatementUnreadable(DomainError):
     """The model answered, but not with a table of purchases."""
+
+
+class PdfPasswordNeeded(DomainError):
+    """The PDF is protected; Argentine banks usually use the holder's DNI."""
+
+
+class PdfPasswordWrong(DomainError):
+    """The password given doesn't open the PDF."""
+
+
+class FileUnreadable(DomainError):
+    """The file is damaged, or isn't what its name says."""
+
+
+class AiZdrUnconfirmed(DomainError):
+    """Nobody has confirmed that the Anthropic organization behind the key has Zero Data
+    Retention, and this server requires it."""
+
+
+class TooManyImports(DomainError):
+    """Too many imports waiting to be added or discarded."""
+
+
+class CannotMergeIntoItself(DomainError):
+    """A merchant can only be merged into a different one."""
+
+
+class ImageTooLarge(DomainError):
+    """The logo is bigger than allowed."""
+
+
+class ImageNotSupported(DomainError):
+    """The logo isn't a PNG, JPEG, WebP or GIF picture."""
+
+
+class InvalidEmoji(DomainError):
+    """A merchant's emoji is one visible character (an emoji, maybe with modifiers)."""

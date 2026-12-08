@@ -19,12 +19,13 @@ from clients.anthropic_client import AnthropicGateway
 from clients.google_oauth_client import GoogleOAuthClient
 from clock import local_today, utc_now
 from db.repositories.ai_settings_repository import AiSettingsRepository
+from db.repositories.ai_usage_repository import AiUsageRepository
 from db.repositories.exchange_rate_repository import ExchangeRateRepository
+from db.repositories.merchant_descriptor_repository import MerchantDescriptorRepository
 from db.repositories.merchant_repository import MerchantRepository
 from db.repositories.merchant_rule_repository import MerchantRuleRepository
 from db.repositories.payment_method_repository import PaymentMethodRepository
 from db.repositories.session_repository import SessionRepository
-from db.repositories.statement_import_repository import StatementImportRepository
 from db.repositories.transaction_repository import TransactionRepository
 from db.repositories.user_repository import UserRepository
 from db.tables.user import User
@@ -36,10 +37,11 @@ from services.demo_seed import DemoRepositories, DemoSeedService
 from services.export_service import ExportService
 from services.google_identity import GoogleSignIn
 from services.import_jobs import ImportJobs
-from services.import_reader import ImportReader, ReaderRepositories
+from services.import_reader import ImportReader, ReaderRepositories, ReaderServices
 from services.import_service import ImportService
 from services.merchant_service import MerchantService
 from services.overview_service import OverviewService, OverviewTuning
+from services.pending_imports import PendingImports
 from services.payment_method_service import PaymentMethodService
 from services.profile_service import ProfileService
 from services.prompt_service import PromptService
@@ -49,6 +51,7 @@ from services.rule_service import RuleService
 from services.secret_box import SecretBox
 from services.session_tokens import SessionTokens
 from services.transaction_service import TransactionService
+from services.usage_service import UsageService
 from settings import Settings
 
 settings: Settings = Settings.get_settings()
@@ -67,6 +70,10 @@ secret_box = SecretBox(settings.encryption_secret)
 # One gateway per provider this server can call. A new provider is a new entry here plus its
 # models in resources/ai_providers.json.
 ai_gateways: dict[str, AiGateway] = {"anthropic": AnthropicGateway(logger)}
+# Imports waiting to be added or discarded, in this process's memory only (pending_imports.py).
+pending_imports = PendingImports(
+    utc_now, timedelta(minutes=settings.imports_keep_minutes), settings.imports_max_pending
+)
 
 
 def today() -> date:
@@ -177,6 +184,7 @@ def get_export_service(session: AsyncSession = DB_SESSION) -> ExportService:
             PaymentMethodRepository(session),
             ExchangeRateRepository(session),
             MerchantRuleRepository(session),
+            MerchantDescriptorRepository(session),
         ),
         utc_now,
     )
@@ -189,12 +197,13 @@ def ai_defaults() -> AiDefaults:
     """settings.json → ai, and the server-wide key."""
     return AiDefaults(
         provider=settings.ai_provider,
-        reading_model=settings.ai_reading_model,
-        merchant_model=settings.ai_merchant_model,
+        model=settings.ai_model,
+        require_zdr=settings.ai_require_zdr,
         ask_below=settings.ai_ask_below,
         reading_max_tokens=settings.ai_reading_max_tokens,
         merchant_max_tokens=settings.ai_merchant_max_tokens,
         server_keys={"anthropic": settings.anthropic_api_key} if settings.anthropic_api_key else {},
+        server_key_has_zdr=settings.anthropic_key_has_zdr,
     )
 
 
@@ -221,7 +230,7 @@ def get_ai_settings_service(
 def build_prompt_service(session: AsyncSession) -> PromptService:
     """PromptService wired to a session."""
     return PromptService(
-        MerchantRepository(session),
+        (MerchantRepository(session), MerchantDescriptorRepository(session)),
         TransactionRepository(session),
         MerchantRuleRepository(session),
         settings.currencies,
@@ -232,6 +241,20 @@ def build_prompt_service(session: AsyncSession) -> PromptService:
 def get_prompt_service(session: AsyncSession = DB_SESSION) -> PromptService:
     """FastAPI dependency provider for PromptService."""
     return build_prompt_service(session)
+
+
+def build_usage_service(session: AsyncSession) -> UsageService:
+    """UsageService wired to a session."""
+    return UsageService(
+        (AiUsageRepository(session), ExchangeRateRepository(session)),
+        utc_now,
+        settings.calendar_time_zone,
+    )
+
+
+def get_usage_service(session: AsyncSession = DB_SESSION) -> UsageService:
+    """FastAPI dependency provider for UsageService."""
+    return build_usage_service(session)
 
 
 def get_rule_service(session: AsyncSession = DB_SESSION) -> RuleService:
@@ -269,9 +292,12 @@ def get_transaction_service(session: AsyncSession = DB_SESSION) -> TransactionSe
 def get_merchant_service(session: AsyncSession = DB_SESSION) -> MerchantService:
     """FastAPI dependency provider for MerchantService."""
     return MerchantService(
-        MerchantRepository(session),
-        TransactionRepository(session),
-        ExchangeRateRepository(session),
+        (
+            MerchantRepository(session),
+            MerchantDescriptorRepository(session),
+            TransactionRepository(session),
+            ExchangeRateRepository(session),
+        ),
         utc_now,
     )
 
@@ -301,17 +327,24 @@ def get_overview_service(session: AsyncSession = DB_SESSION) -> OverviewService:
 # --- Imports ---
 
 
-def get_import_service(session: AsyncSession = DB_SESSION) -> ImportService:
+def get_pending_imports() -> PendingImports:
+    """The process's pending imports. Tests may replace it."""
+    return pending_imports
+
+
+def get_import_service(
+    session: AsyncSession = DB_SESSION, store: PendingImports = Depends(get_pending_imports)
+) -> ImportService:
     """FastAPI dependency provider for ImportService."""
     return ImportService(
+        store,
         (
-            StatementImportRepository(session),
             MerchantRepository(session),
+            MerchantDescriptorRepository(session),
             TransactionRepository(session),
         ),
         PaymentMethodService(PaymentMethodRepository(session)),
-        utc_now,
-        (settings.ai_max_file_mb * 1024 * 1024, settings.imports_keep_days),
+        (settings.ai_max_file_mb * 1024 * 1024, utc_now),
     )
 
 
@@ -319,16 +352,18 @@ def build_import_reader(session: AsyncSession, gateways: dict[str, AiGateway]) -
     """ImportReader wired to a session."""
     return ImportReader(
         ReaderRepositories(
-            imports=StatementImportRepository(session),
             users=UserRepository(session),
             merchants=MerchantRepository(session),
+            descriptors=MerchantDescriptorRepository(session),
             transactions=TransactionRepository(session),
         ),
-        build_ai_settings_service(session, gateways),
-        build_prompt_service(session),
+        ReaderServices(
+            ai=build_ai_settings_service(session, gateways),
+            prompts=build_prompt_service(session),
+            usage=build_usage_service(session),
+        ),
         settings.currencies,
-        utc_now,
-        logger,
+        (utc_now, today),
     )
 
 
@@ -353,6 +388,7 @@ def build_demo_seed(session: AsyncSession) -> DemoSeedService:
             users=UserRepository(session),
             methods=PaymentMethodRepository(session),
             merchants=MerchantRepository(session),
+            descriptors=MerchantDescriptorRepository(session),
             transactions=TransactionRepository(session),
             rates=ExchangeRateRepository(session),
             rules=MerchantRuleRepository(session),

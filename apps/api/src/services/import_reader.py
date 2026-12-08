@@ -1,26 +1,35 @@
-"""Read an uploaded statement and match every purchase: what runs after the upload answers."""
+"""Read an uploaded statement and match every purchase: what runs after the upload answers.
 
+The file is read here, in memory, then dropped when this returns. What the model wrote goes
+to the PendingImport (memory) and nowhere else. Only token counts reach the database.
+"""
+
+import asyncio
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime
-from logging import Logger
+from datetime import date, datetime
 
+from db.repositories.merchant_descriptor_repository import MerchantDescriptorRepository
 from db.repositories.merchant_repository import MerchantRepository
-from db.repositories.statement_import_repository import StatementImportRepository
 from db.repositories.transaction_repository import TransactionRepository
 from db.repositories.user_repository import UserRepository
-from db.tables.statement_import import StatementImport
+from db.tables.merchant import Merchant
 from db.tables.user import User
 from services.ai_settings_service import AiSettingsService, AiSetup
-from services.ai_types import Document, MerchantGuess
+from services.ai_types import MerchantGuess, Usage
 from services.catalog import UNSORTED, category_ids
 from services.descriptor import descriptor_key
-from services.errors import DomainError, StatementUnreadable
+from services.errors import AiNotConfigured, AiZdrUnconfirmed, DomainError, StatementUnreadable
 from services.import_types import ImportRow
-from services.markdown_table import ParsedRow, parse_table
-from services.merchant_matcher import MerchantMatcher
+from services.markdown_table import parse_table
+from services.merchant_matcher import Match, MerchantMatcher
+from services.pending_imports import PendingImport
 from services.prompt_service import PromptService
 from services.prompts import render
+from services.statement_files import StatementFile, extract
+from services.tabular import Context, ParsedRow, ParsedTable
+from services.usage_service import UsageService
 
 # Below this, the AI couldn't tell: the merchant is filed as Unsorted until the person says.
 UNKNOWN_BELOW = 40
@@ -28,12 +37,17 @@ _GUESS_BATCH = 60
 
 FAILURE_CODES: dict[str, str] = {
     "AiNotConfigured": "ai_not_configured",
+    "AiZdrUnconfirmed": "ai_zdr_unconfirmed",
     "AiKeyRejected": "ai_key_rejected",
     "AiBusy": "ai_busy",
     "AiUnavailable": "ai_unavailable",
     "AiRefused": "ai_refused",
     "AiRequestRejected": "ai_request_rejected",
     "StatementUnreadable": "statement_unreadable",
+    "PdfPasswordNeeded": "pdf_password_needed",
+    "PdfPasswordWrong": "pdf_password_wrong",
+    "FileUnreadable": "file_unreadable",
+    "FileNotSupported": "file_not_supported",
     "UnknownProvider": "ai_not_configured",
     "UnknownModel": "ai_not_configured",
 }
@@ -43,68 +57,100 @@ FAILURE_CODES: dict[str, str] = {
 class ReaderRepositories:
     """What reading an import touches."""
 
-    imports: StatementImportRepository
     users: UserRepository
     merchants: MerchantRepository
+    descriptors: MerchantDescriptorRepository
     transactions: TransactionRepository
 
 
+@dataclass(frozen=True, slots=True)
+class ReaderServices:
+    """The services reading an import uses."""
+
+    ai: AiSettingsService
+    prompts: PromptService
+    usage: UsageService
+
+
 class ImportReader:
-    """Turns an import in `reading` into one that's `ready` (or `failed`)."""
+    """Turns a pending import in `reading` into one that's `ready` (or `failed`)."""
 
     def __init__(
         self,
         repositories: ReaderRepositories,
-        ai: AiSettingsService,
-        prompts: PromptService,
+        services: ReaderServices,
         currencies: tuple[str, ...],
-        now: Callable[[], datetime],
-        logger: Logger,
+        clock: tuple[Callable[[], datetime], Callable[[], date]],
     ) -> None:
-        # pylint: disable=too-many-arguments,too-many-positional-arguments
         self._repos = repositories
-        self._ai = ai
-        self._prompts = prompts
+        self._services = services
         self._currencies = currencies
-        self._now = now
-        self._logger = logger
+        self._now, self._today = clock
 
-    async def process(self, import_id) -> None:
+    async def process(self, item: PendingImport, upload: StatementFile) -> None:
         """Read and match. Failures end in `failed` with a code, never in an exception."""
-        item = await self._repos.imports.get_with_file(import_id)
-        if item is None or item.status != "reading":
-            return
         user = await self._repos.users.get(item.user_id)
-        if user is None:
+        if user is None or item.status != "reading":
             return
         try:
-            await self._read_and_match(item, user)
+            await self._read_and_match(item, user, upload)
         except DomainError as error:
-            self._fail(item, FAILURE_CODES.get(type(error).__name__, "unexpected"))
-            self._logger.info("Import %s failed: %s", item.id, type(error).__name__)
-        await self._repos.imports.save(item)
+            item.status = "failed"
+            item.error_code = FAILURE_CODES.get(type(error).__name__, "unexpected")
+            item.forget_content()
+        item.finished_at = self._now()
 
-    def _fail(self, item: StatementImport, code: str) -> None:
-        item.status, item.error_code = "failed", code
-        item.file, item.finished_at = None, self._now()
+    async def _count(
+        self, item: PendingImport, user: User, setup: AiSetup, job: str, usage: Usage
+    ) -> None:
+        cost = await self._services.usage.record(user, job, (setup.model, setup.key_source), usage)
+        item.count(usage, cost)
 
-    async def _read_and_match(self, item: StatementImport, user: User) -> None:
-        setup = await self._ai.setup(user)
-        item.reading_model = setup.reading.model
-        system = render(self._prompts.reading(user))
-        document = Document(item.file or b"", item.media_type)
-        item.markdown = await setup.gateway.read_statement(setup.reading, document, system)
-        item.status = "matching"
-        await self._repos.imports.save(item)
-        table = parse_table(item.markdown, self._now().date(), user.main_currency, self._currencies)
+    async def _read_and_match(self, item: PendingImport, user: User, upload: StatementFile) -> None:
+        ctx = Context(self._today(), user.main_currency, self._currencies)
+        extracted = await asyncio.to_thread(extract, upload, ctx)
+        item.how = extracted.how
+        setup: AiSetup | None = None
+        if extracted.table is not None:
+            table: ParsedTable = extracted.table
+        else:
+            setup = await self._services.ai.setup(user)
+            item.model = setup.model.label
+            source = extracted.document if extracted.document is not None else extracted.text
+            system = render(self._services.prompts.reading(user))
+            reply = await setup.gateway.read_statement(setup.reading, source, system)
+            await self._count(item, user, setup, "reading", reply.usage)
+            item.markdown = reply.value
+            table = parse_table(reply.value, ctx)
         if not table.rows:
             raise StatementUnreadable(f"{len(table.skipped)} rows, none usable")
-        rows = await self._match(user, list(table.rows), setup)
-        item.rows = [row.to_json() for row in rows]
-        item.status, item.file, item.finished_at = "ready", None, self._now()
+        item.skipped = Counter(row.reason for row in table.skipped)
+        item.status = "matching"
+        item.rows = await self._match(item, user, list(table.rows), setup)
+        item.status = "ready"
 
-    async def _match(self, user: User, parsed: list[ParsedRow], setup: AiSetup) -> list[ImportRow]:
-        matcher = MerchantMatcher(await self._repos.merchants.list_for(user.id))
+    async def _setup_for_guesses(
+        self, item: PendingImport, user: User, setup: AiSetup | None
+    ) -> AiSetup | None:
+        """A file read here may still need the AI for unknown merchants; without it, they stay
+        unknown and the import says why."""
+        if setup is not None:
+            return setup
+        try:
+            setup = await self._services.ai.setup(user)
+        except (AiNotConfigured, AiZdrUnconfirmed) as error:
+            item.notice = FAILURE_CODES[type(error).__name__]
+            return None
+        item.model = setup.model.label
+        return setup
+
+    async def _match(
+        self, item: PendingImport, user: User, parsed: list[ParsedRow], setup: AiSetup | None
+    ) -> list[ImportRow]:
+        matcher = MerchantMatcher(
+            await self._repos.merchants.list_for(user.id),
+            await self._repos.descriptors.list_for(user.id),
+        )
         unknown = sorted(
             {
                 descriptor_key(r.descriptor): r.descriptor
@@ -112,31 +158,39 @@ class ImportReader:
                 if not matcher.find(r.descriptor)
             }.values()
         )
-        guesses = await self._guess(user, unknown, setup)
+        guesses: dict[str, MerchantGuess] = {}
+        ask_below = await self._services.ai.ask_below(user)
+        if unknown:
+            setup = await self._setup_for_guesses(item, user, setup)
+            if setup is not None:
+                guesses = await self._guess(item, user, unknown, setup)
         rows = []
         for index, row in enumerate(parsed):
             found = matcher.find(row.descriptor)
+            guess = guesses.get(descriptor_key(row.descriptor))
+            if found is None and guess is not None and _trusted(guess, ask_below):
+                named = matcher.by_name(guess.merchant)
+                found = Match(named, None, "name") if named is not None else None
             if found is not None:
-                rows.append(await self._known_row(user, index, row, found.merchant, found.how))
+                rows.append(await self._known_row(user, index, row, found))
             else:
-                rows.append(_guessed_row(index, row, guesses.get(descriptor_key(row.descriptor))))
+                rows.append(_guessed_row(index, row, guess))
         return rows
 
-    async def _known_row(
-        self, user: User, index: int, row: ParsedRow, merchant, how: str
-    ) -> ImportRow:
+    async def _known_row(self, user: User, index: int, row: ParsedRow, found: Match) -> ImportRow:
+        merchant: Merchant = found.merchant
         duplicate = await self._repos.transactions.exists(
             user.id, merchant.id, row.occurred_on, row.amount_minor, row.currency
         )
         return ImportRow(
             index=index,
-            line=row.line,
             occurred_on=row.occurred_on.isoformat(),
             descriptor=row.descriptor,
             currency=row.currency,
             amount_minor=row.amount_minor,
-            match="duplicate" if duplicate else how,
+            match="duplicate" if duplicate else found.how,
             merchant_id=str(merchant.id),
+            descriptor_id=str(found.descriptor.id) if found.descriptor else None,
             name=merchant.name,
             category=UNSORTED if merchant.status == "unknown" else merchant.category,
             confidence=merchant.confidence,
@@ -144,19 +198,23 @@ class ImportReader:
         )
 
     async def _guess(
-        self, user: User, descriptors: list[str], setup: AiSetup
+        self, item: PendingImport, user: User, descriptors: list[str], setup: AiSetup
     ) -> dict[str, MerchantGuess]:
-        if not descriptors:
-            return {}
-        system = render(await self._prompts.merchant(user, setup.ask_below))
+        system = render(await self._services.prompts.merchant(user, setup.ask_below))
         found: dict[str, MerchantGuess] = {}
         for start in range(0, len(descriptors), _GUESS_BATCH):
             batch = descriptors[start : start + _GUESS_BATCH]
-            for guess in await setup.gateway.guess_merchants(
+            reply = await setup.gateway.guess_merchants(
                 setup.merchant, system, batch, list(category_ids())
-            ):
+            )
+            await self._count(item, user, setup, "merchants", reply.usage)
+            for guess in reply.value:
                 found[descriptor_key(guess.descriptor)] = guess
         return found
+
+
+def _trusted(guess: MerchantGuess, ask_below: int) -> bool:
+    return guess.category in category_ids() and guess.confidence >= ask_below
 
 
 def _guessed_row(index: int, row: ParsedRow, guess: MerchantGuess | None) -> ImportRow:
@@ -164,19 +222,18 @@ def _guessed_row(index: int, row: ParsedRow, guess: MerchantGuess | None) -> Imp
     confidence = max(0, min(100, guess.confidence)) if guess else 0
     valid = guess is not None and guess.category in category_ids()
     known = valid and confidence >= UNKNOWN_BELOW
+    name = guess.merchant.strip()[:80] if guess and guess.merchant.strip() else row.descriptor[:80]
     return ImportRow(
         index=index,
-        line=row.line,
         occurred_on=row.occurred_on.isoformat(),
         descriptor=row.descriptor,
         currency=row.currency,
         amount_minor=row.amount_minor,
         match="ai" if known else "unknown",
         merchant_id=None,
-        name=(
-            guess.merchant.strip()[:80] if guess and guess.merchant.strip() else row.descriptor[:80]
-        ),
+        descriptor_id=None,
+        name=name,
         category=guess.category if known and guess else UNSORTED,
         confidence=confidence if valid else 0,
-        reason=(guess.reason.strip()[:400] if guess else ""),
+        reason=guess.reason.strip()[:400] if guess else "",
     )

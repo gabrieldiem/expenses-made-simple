@@ -69,3 +69,14 @@ def test_sign_up_is_open_without_an_allow_list_and_closed_to_others_with_one(mon
 def test_database_url_escapes_credentials(monkeypatch):
     monkeypatch.setenv("POSTGRES_PASSWORD", "p@ss/word")
     assert ":p%40ss%2Fword@" in Settings().database_url
+
+
+def test_the_model_must_be_one_the_catalog_offers(monkeypatch):
+    monkeypatch.setenv("AI_MODEL", "claude-opus-5-5")
+    with pytest.raises(ValueError, match="ai.model"):
+        Settings()
+
+
+def test_true_false_settings_take_env_overrides(monkeypatch):
+    monkeypatch.setenv("AI_REQUIRE_ZDR", "false")
+    assert Settings().ai_require_zdr is False

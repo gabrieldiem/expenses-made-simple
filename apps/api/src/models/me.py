@@ -8,6 +8,7 @@ from models.common import CurrencyCode, Language
 
 Short = Annotated[str, StringConstraints(strip_whitespace=True, max_length=120)]
 RateKind = Literal["official", "mep", "card", "own"]
+NumberFormat = Literal["es-AR", "en-US"]
 
 
 class MeResponse(BaseModel):
@@ -25,6 +26,7 @@ class MeResponse(BaseModel):
     banks: str
     about: str
     rate_kind: RateKind
+    number_format: NumberFormat
 
 
 class UpdateMeRequest(BaseModel):
@@ -40,6 +42,7 @@ class UpdateMeRequest(BaseModel):
     banks: Short | None = None
     about: Annotated[str, StringConstraints(max_length=1000)] | None = None
     rate_kind: RateKind | None = None
+    number_format: NumberFormat | None = None
 
 
 class DeleteMeRequest(BaseModel):

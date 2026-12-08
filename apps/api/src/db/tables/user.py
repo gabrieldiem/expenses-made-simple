@@ -31,6 +31,8 @@ class User(Base):  # pylint: disable=too-few-public-methods
     statement_language: Mapped[str] = mapped_column(String(40), default="", server_default="")
     banks: Mapped[str] = mapped_column(String(120), default="", server_default="")
     about: Mapped[str] = mapped_column(Text, default="", server_default="")
+    # How numbers look: es-AR (1.234,56) or en-US (1,234.56), whatever the language.
+    number_format: Mapped[str] = mapped_column(String(5), default="es-AR", server_default="es-AR")
     # Which exchange rate their numbers follow (official, mep, card, own). Informational.
     rate_kind: Mapped[str] = mapped_column(
         String(12), default="official", server_default="official"

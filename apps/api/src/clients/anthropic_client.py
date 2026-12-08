@@ -1,4 +1,11 @@
-"""The AiGateway over Anthropic's Messages API (official SDK)."""
+"""The AiGateway over Anthropic's Messages API (official SDK).
+
+Only features eligible for Zero Data Retention are used: plain Messages requests with the
+statement inline (never the Files API, Message Batches or message threads), and structured
+outputs, whose only cached part is the JSON schema (category ids, nothing personal). Nothing
+sent or received is logged: the SDK's and the HTTP client's loggers are pinned to ERROR
+(initializers.py), and errors are logged by type and status only.
+"""
 
 import base64
 import json
@@ -9,7 +16,7 @@ from typing import Any, TypeVar
 import anthropic
 import httpx2
 
-from services.ai_types import AiCall, Document, MerchantGuess
+from services.ai_types import AiCall, Document, MerchantGuess, Reply, Usage
 from services.errors import (
     AiBusy,
     AiKeyRejected,
@@ -21,17 +28,22 @@ from services.errors import (
 from services.prompts import descriptors_message
 
 _TIMEOUT_SECONDS = 180.0
-_FALLBACK_BETA = "server-side-fallback-2026-07-01"
-_READ_INSTRUCTION = "Copy every purchase on this statement into the table."
+_READ_INSTRUCTION = "Copy every charge on this statement into the table."
 T = TypeVar("T")
 
 
-def _document_block(document: Document) -> dict[str, Any]:
-    data = base64.standard_b64encode(document.data).decode("ascii")
-    kind = "document" if document.media_type == "application/pdf" else "image"
+def _source_block(source: Document | str) -> dict[str, Any]:
+    """Text pulled out of a statement goes as a plain-text document; files go inline, base64."""
+    if isinstance(source, str):
+        return {
+            "type": "document",
+            "source": {"type": "text", "media_type": "text/plain", "data": source},
+        }
+    data = base64.standard_b64encode(source.data).decode("ascii")
+    kind = "document" if source.media_type == "application/pdf" else "image"
     return {
         "type": kind,
-        "source": {"type": "base64", "media_type": document.media_type, "data": data},
+        "source": {"type": "base64", "media_type": source.media_type, "data": data},
     }
 
 
@@ -62,6 +74,14 @@ def _text_of(message: Any) -> str:
     return "".join(block.text for block in message.content if block.type == "text")
 
 
+def _usage(message: Any) -> Usage:
+    usage = message.usage
+    cached = (getattr(usage, "cache_read_input_tokens", 0) or 0) + (
+        getattr(usage, "cache_creation_input_tokens", 0) or 0
+    )
+    return Usage(input_tokens=usage.input_tokens + cached, output_tokens=usage.output_tokens)
+
+
 class AnthropicGateway:
     """Implements AiGateway. One SDK client per request, since each person brings their own key.
     `transport` and `max_retries` let tests replace the network."""
@@ -86,7 +106,8 @@ class AnthropicGateway:
         )
 
     async def _guarded(self, request: Callable[[], Awaitable[T]]) -> T:
-        """Run a request, turning the SDK's typed errors into domain errors. Most specific first."""
+        """Run a request, turning the SDK's typed errors into domain errors. Most specific first.
+        Logs carry the error's type and status only, never its message (it can quote input)."""
         try:
             return await request()
         except (anthropic.AuthenticationError, anthropic.PermissionDeniedError) as error:
@@ -96,32 +117,32 @@ class AnthropicGateway:
         except (anthropic.RateLimitError, anthropic.PaymentRequiredError) as error:
             raise AiBusy(type(error).__name__) from error
         except (anthropic.BadRequestError, anthropic.RequestTooLargeError) as error:
-            self._logger.warning("The AI provider rejected a request: %s", error.message)
+            self._logger.warning("The AI provider rejected a request (%s)", error.status_code)
             raise AiRequestRejected(type(error).__name__) from error
         except anthropic.APIStatusError as error:
             raise AiUnavailable(f"status {error.status_code}") from error
         except anthropic.APIConnectionError as error:
             raise AiUnavailable(type(error).__name__) from error
 
-    async def _create(self, call: AiCall, **params: Any) -> Any:
-        client = self._client(call)
-        common = {
-            "model": call.model,
-            "max_tokens": call.max_tokens,
-            "output_config": {"effort": call.effort, **params.pop("output_config", {})},
-            **params,
-        }
-        async with client:
-            if call.fallbacks:
-                # Sonnet and Opus can decline for policy reasons; the server retries on its
-                # default fallback model instead of failing the import.
-                return await client.beta.messages.create(
-                    betas=[_FALLBACK_BETA], fallbacks="default", **common
-                )
-            return await client.messages.create(**common)
+    async def _create(
+        self,
+        call: AiCall,
+        system: str,
+        messages: list[Any],
+        output_format: dict[str, Any] | None = None,
+    ) -> Any:
+        output_config: Any = {"effort": call.effort, **(output_format or {})}
+        async with self._client(call) as client:
+            return await client.messages.create(
+                model=call.model,
+                max_tokens=call.max_tokens,
+                system=system,
+                messages=messages,
+                output_config=output_config,
+            )
 
     async def check(self, call: AiCall) -> None:
-        """Look the model up with the key: no tokens spent."""
+        """Look the model up with the key: no data sent, no tokens spent."""
 
         async def _retrieve() -> None:
             async with self._client(call) as client:
@@ -129,33 +150,32 @@ class AnthropicGateway:
 
         await self._guarded(_retrieve)
 
-    async def read_statement(self, call: AiCall, document: Document, system: str) -> str:
+    async def read_statement(self, call: AiCall, source: Document | str, system: str) -> Reply[str]:
         """The statement as a markdown table, exactly as the model wrote it."""
-        content = [_document_block(document), {"type": "text", "text": _READ_INSTRUCTION}]
+        content = [_source_block(source), {"type": "text", "text": _READ_INSTRUCTION}]
         message = await self._guarded(
-            lambda: self._create(
-                call, system=system, messages=[{"role": "user", "content": content}]
-            )
+            lambda: self._create(call, system, [{"role": "user", "content": content}])
         )
         if message.stop_reason == "max_tokens":
-            self._logger.warning("The statement didn't fit in %d output tokens", call.max_tokens)
-        return _text_of(message)
+            self._logger.warning("A statement didn't fit in %d output tokens", call.max_tokens)
+        return Reply(_text_of(message), _usage(message))
 
     async def guess_merchants(
         self, call: AiCall, system: str, descriptors: list[str], categories: list[str]
-    ) -> list[MerchantGuess]:
+    ) -> Reply[list[MerchantGuess]]:
         """One structured guess per descriptor."""
         output_format = {"format": {"type": "json_schema", "schema": _guess_schema(categories)}}
         message = await self._guarded(
             lambda: self._create(
                 call,
-                system=system,
-                output_config=output_format,
-                messages=[{"role": "user", "content": descriptors_message(descriptors)}],
+                system,
+                [{"role": "user", "content": descriptors_message(descriptors)}],
+                output_format,
             )
         )
         try:
             data = json.loads(_text_of(message))
-            return [MerchantGuess(**item) for item in data["guesses"]]
+            guesses = [MerchantGuess(**item) for item in data["guesses"]]
         except (ValueError, KeyError, TypeError) as error:
             raise StatementUnreadable("the merchant guesses weren't valid JSON") from error
+        return Reply(guesses, _usage(message))

@@ -21,6 +21,7 @@ class ProfileChanges:
     banks: str | None = None
     about: str | None = None
     rate_kind: str | None = None
+    number_format: str | None = None
 
 
 class ProfileService:

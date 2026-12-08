@@ -116,7 +116,9 @@ def calendar_days(spends: list[Spend], start: date, end: date) -> list[DaySpend]
     return out
 
 
-def top_merchants(spends: list[Spend], limit: int) -> tuple[list[MerchantShare], int]:
+def top_merchants(
+    spends: list[Spend], limit: int, looks: dict | None = None
+) -> tuple[list[MerchantShare], int]:
     """The `limit` biggest merchants, and what everyone else adds up to."""
     totals: dict = defaultdict(lambda: [0, 0, None])
     for spend in spends:
@@ -125,8 +127,11 @@ def top_merchants(spends: list[Spend], limit: int) -> tuple[list[MerchantShare],
         entry[1] += 1
         entry[2] = spend
     ranked = sorted(totals.items(), key=lambda item: (-item[1][0], item[1][2].merchant_name))
+    looks = looks or {}
     top = [
-        MerchantShare(mid, e[2].merchant_name, e[2].category, e[0], e[1])
+        MerchantShare(
+            mid, e[2].merchant_name, e[2].category, e[0], e[1], *looks.get(mid, (None, None))
+        )
         for mid, e in ranked[:limit]
     ]
     return top, total(spends) - sum(m.value for m in top)

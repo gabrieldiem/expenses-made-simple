@@ -6,13 +6,20 @@ from fastapi import APIRouter, Depends, Response, status
 from fastapi.responses import JSONResponse
 
 from db.tables.user import User
-from dependencies import get_current_user, get_export_service, get_profile_service, get_settings
+from dependencies import (
+    get_current_user,
+    get_export_service,
+    get_profile_service,
+    get_settings,
+    get_pending_imports,
+)
 from models.errors import error_responses
 from models.mappers import to_me
 from models.me import DeleteMeRequest, MeResponse, UpdateMeRequest
 from routes.session_cookie import clear_session_cookie
 from services.export_service import ExportService
 from services.profile_service import ProfileChanges, ProfileService
+from services.pending_imports import PendingImports
 from settings import Settings
 
 router = APIRouter(prefix="/me", tags=["Me"])
@@ -42,9 +49,12 @@ async def delete_me(
     user: User = Depends(get_current_user),
     profiles: ProfileService = Depends(get_profile_service),
     settings: Settings = Depends(get_settings),
+    pending_imports: PendingImports = Depends(get_pending_imports),
 ) -> None:
     """Delete the account and everything in it. Type your email to confirm."""
+    user_id = user.id
     await profiles.delete(user, body.confirm_email)
+    pending_imports.forget_user(user_id)
     clear_session_cookie(response, settings)
 
 

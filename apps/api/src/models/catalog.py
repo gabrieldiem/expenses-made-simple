@@ -10,12 +10,22 @@ class CategoryResponse(BaseModel):
     color: int
 
 
+class PricingResponse(BaseModel):
+    """US dollars per million tokens; requests over `long_context_tokens` cost the long rates."""
+
+    input_per_mtok: str
+    output_per_mtok: str
+    long_context_tokens: int
+    long_input_per_mtok: str
+    long_output_per_mtok: str
+
+
 class AiModelResponse(BaseModel):
-    """A model someone can pick. `tier`: fast, balanced or capable."""
+    """The model this server uses: the only one."""
 
     id: str
     label: str
-    tier: str
+    prices: PricingResponse
 
 
 class AiProviderResponse(BaseModel):
@@ -24,8 +34,9 @@ class AiProviderResponse(BaseModel):
     id: str
     name: str
     key_hint: str
-    models: list[AiModelResponse]
+    model: AiModelResponse
     server_key: bool
+    server_key_has_zdr: bool
 
 
 class CatalogResponse(BaseModel):
@@ -36,3 +47,4 @@ class CatalogResponse(BaseModel):
     currencies: list[str]
     providers: list[AiProviderResponse]
     max_file_mb: int
+    require_zdr: bool

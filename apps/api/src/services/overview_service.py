@@ -121,7 +121,8 @@ class OverviewService:
         previous_month = shift_month(month, -1) if shift_month(month, -1) >= months[0] else None
         before = rules.in_month(window.spends, previous_month, counted) if previous_month else []
         shares = rules.category_shares(this, before)
-        top, others = rules.top_merchants(this, self._tuning.top_merchants)
+        looks = {mid: (m.emoji, m.logo_version) for mid, m in window.merchants.items()}
+        top, others = rules.top_merchants(this, self._tuning.top_merchants, looks)
         recurring = self._recurring(window, currency, month)
         due = sum(r.value or 0 for r in recurring if month_start(r.next_on) == month)
         return Overview(
@@ -227,6 +228,8 @@ class OverviewService:
                         item.last_amount_minor, item.currency, currency, month
                     ),
                     next_on=item.next_on,
+                    emoji=merchant.emoji,
+                    logo_version=merchant.logo_version,
                 )
             )
         return out

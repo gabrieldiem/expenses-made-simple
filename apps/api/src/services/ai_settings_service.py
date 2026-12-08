@@ -1,4 +1,5 @@
-"""A person's AI setup: provider, model per job, when to ask them, and their API key."""
+"""A person's AI setup: threshold, API key and Zero Data Retention. The model isn't a choice:
+every call uses the one in settings (ai.model), which must be in resources/ai_providers.json."""
 
 from dataclasses import dataclass
 
@@ -6,8 +7,9 @@ from db.repositories.ai_settings_repository import AiSettingsRepository
 from db.tables.ai_settings import AiSettings
 from db.tables.user import User
 from services.ai_types import AiCall, AiGateway
+from services.catalog import AiModel
 from services.catalog import provider as find_provider
-from services.errors import AiNotConfigured, UnknownProvider
+from services.errors import AiNotConfigured, AiZdrUnconfirmed, UnknownProvider
 from services.secret_box import SecretBox, key_hint
 
 _READING_EFFORT = "low"
@@ -16,48 +18,44 @@ _MERCHANT_EFFORT = "medium"
 
 @dataclass(frozen=True, slots=True)
 class AiDefaults:
-    """settings.json → ai, plus the server-wide key (ANTHROPIC_API_KEY)."""
+    """settings.json → ai, plus the server-wide key and what the operator says about it."""
 
     provider: str
-    reading_model: str
-    merchant_model: str
+    model: str
+    require_zdr: bool
     ask_below: int
     reading_max_tokens: int
     merchant_max_tokens: int
     server_keys: dict[str, str]
+    server_key_has_zdr: bool
 
 
 @dataclass(frozen=True, slots=True)
 class AiView:
-    """What Settings → AI shows. `key_source`: yours, server or none."""
+    # pylint: disable=too-many-instance-attributes
+    """What Settings shows. `key_source`: yours, server or none. `zdr_ok`: imports may run."""
 
     provider: str
-    reading_model: str
-    merchant_model: str
+    model: str
     ask_below: int
     key_source: str
     key_hint: str | None
     key_unreadable: bool
+    zdr_confirmed: bool
+    zdr_required: bool
+    zdr_ok: bool
 
 
 @dataclass(frozen=True, slots=True)
 class AiSetup:
-    """Everything an import needs to call the AI."""
+    """Everything a call needs, and whose key pays for it."""
 
     gateway: AiGateway
+    model: AiModel
     reading: AiCall
     merchant: AiCall
     ask_below: int
-
-
-@dataclass(frozen=True, slots=True)
-class AiChoices:
-    """A new provider, models and threshold."""
-
-    provider: str
-    reading_model: str
-    merchant_model: str
-    ask_below: int
+    key_source: str
 
 
 class AiSettingsService:
@@ -79,32 +77,42 @@ class AiSettingsService:
         row = await self._repository.get(user.id)
         if row is not None:
             return row
-        d = self._defaults
         return AiSettings(
             user_id=user.id,
-            provider=d.provider,
-            reading_model=d.reading_model,
-            merchant_model=d.merchant_model,
-            ask_below=d.ask_below,
+            provider=self._defaults.provider,
+            ask_below=self._defaults.ask_below,
             api_key_encrypted=None,
             api_key_hint=None,
+            zdr_confirmed=False,
         )
 
     def _own_key(self, row: AiSettings) -> str | None:
         return self._box.open(row.api_key_encrypted) if row.api_key_encrypted else None
 
+    def _source(self, row: AiSettings) -> str:
+        if self._own_key(row):
+            return "yours"
+        return "server" if self._defaults.server_keys.get(row.provider) else "none"
+
+    def _zdr_ok(self, row: AiSettings, source: str) -> bool:
+        if not self._defaults.require_zdr:
+            return True
+        if source == "server":
+            return self._defaults.server_key_has_zdr
+        return bool(row.zdr_confirmed)
+
     def _view(self, row: AiSettings) -> AiView:
-        own = self._own_key(row)
-        server = self._defaults.server_keys.get(row.provider)
-        source = "yours" if own else "server" if server else "none"
+        source = self._source(row)
         return AiView(
             provider=row.provider,
-            reading_model=row.reading_model,
-            merchant_model=row.merchant_model,
+            model=self._defaults.model,
             ask_below=row.ask_below,
             key_source=source,
-            key_hint=row.api_key_hint if own else None,
-            key_unreadable=bool(row.api_key_encrypted) and own is None,
+            key_hint=row.api_key_hint if source == "yours" else None,
+            key_unreadable=bool(row.api_key_encrypted) and self._own_key(row) is None,
+            zdr_confirmed=bool(row.zdr_confirmed),
+            zdr_required=self._defaults.require_zdr,
+            zdr_ok=self._zdr_ok(row, source),
         )
 
     async def view(self, user: User) -> AiView:
@@ -115,65 +123,63 @@ class AiSettingsService:
         """Their confidence threshold."""
         return (await self._row(user)).ask_below
 
-    async def choose(self, user: User, choices: AiChoices) -> AiView:
-        """Change provider, models and threshold. Models are checked against the catalog."""
-        offered = find_provider(choices.provider)
-        offered.model(choices.reading_model)
-        offered.model(choices.merchant_model)
+    async def choose(self, user: User, ask_below: int | None, zdr_confirmed: bool | None) -> AiView:
+        """Change the threshold, and say whether their key's organization has ZDR."""
         row = await self._row(user)
-        if row.provider != choices.provider:
-            row.api_key_encrypted, row.api_key_hint = None, None
-        row.provider = choices.provider
-        row.reading_model, row.merchant_model = choices.reading_model, choices.merchant_model
-        row.ask_below = max(0, min(100, choices.ask_below))
+        if ask_below is not None:
+            row.ask_below = max(0, min(100, ask_below))
+        if zdr_confirmed is not None:
+            row.zdr_confirmed = zdr_confirmed
         return self._view(await self._repository.save(row))
 
     async def save_key(self, user: User, api_key: str) -> AiView:
-        """Seal and store their key."""
+        """Seal and store their key. A new key may belong to another organization, so the ZDR
+        confirmation starts over."""
         row = await self._row(user)
         row.api_key_encrypted = self._box.seal(api_key.strip())
         row.api_key_hint = key_hint(api_key.strip())
+        row.zdr_confirmed = False
         return self._view(await self._repository.save(row))
 
     async def forget_key(self, user: User) -> AiView:
         """Remove their key; the server's key, if any, takes over."""
         row = await self._row(user)
-        row.api_key_encrypted, row.api_key_hint = None, None
+        row.api_key_encrypted, row.api_key_hint, row.zdr_confirmed = None, None, False
         return self._view(await self._repository.save(row))
 
-    async def setup(self, user: User) -> AiSetup:
-        """How to call the AI for this person, or AiNotConfigured."""
+    async def _resolve(self, user: User) -> tuple[AiSettings, str, str]:
         row = await self._row(user)
         api_key = self._own_key(row) or self._defaults.server_keys.get(row.provider)
         if not api_key:
             raise AiNotConfigured(str(user.id))
+        return row, api_key, self._source(row)
+
+    async def setup(self, user: User) -> AiSetup:
+        """How to call the AI for this person: AiNotConfigured without a key, AiZdrUnconfirmed
+        when the server requires Zero Data Retention and nobody vouched for it."""
+        row, api_key, source = await self._resolve(user)
+        if not self._zdr_ok(row, source):
+            raise AiZdrUnconfirmed(str(user.id))
         gateway = self._gateways.get(row.provider)
         if gateway is None:
             raise UnknownProvider(row.provider)
-        offered = find_provider(row.provider)
+        model = find_provider(row.provider).model(self._defaults.model)
         d = self._defaults
         return AiSetup(
             gateway=gateway,
-            reading=AiCall(
-                api_key,
-                row.reading_model,
-                offered.model(row.reading_model).fallbacks,
-                d.reading_max_tokens,
-                _READING_EFFORT,
-            ),
-            merchant=AiCall(
-                api_key,
-                row.merchant_model,
-                offered.model(row.merchant_model).fallbacks,
-                d.merchant_max_tokens,
-                _MERCHANT_EFFORT,
-            ),
+            model=model,
+            reading=AiCall(api_key, model.id, d.reading_max_tokens, _READING_EFFORT),
+            merchant=AiCall(api_key, model.id, d.merchant_max_tokens, _MERCHANT_EFFORT),
             ask_below=row.ask_below,
+            key_source=source,
         )
 
     async def check(self, user: User) -> None:
-        """Ask the provider whether the key works with both models."""
-        setup = await self.setup(user)
-        await setup.gateway.check(setup.reading)
-        if setup.merchant.model != setup.reading.model:
-            await setup.gateway.check(setup.merchant)
+        """Ask the provider whether the key works with the model. Sends no data, so it doesn't
+        need ZDR."""
+        row, api_key, _ = await self._resolve(user)
+        gateway = self._gateways.get(row.provider)
+        if gateway is None:
+            raise UnknownProvider(row.provider)
+        d = self._defaults
+        await gateway.check(AiCall(api_key, d.model, 1, _READING_EFFORT))

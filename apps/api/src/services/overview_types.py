@@ -95,6 +95,8 @@ class MerchantShare:
     category: str
     value: int
     count: int
+    emoji: str | None = None
+    logo_version: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -118,6 +120,8 @@ class RecurringCharge:
     currency: str
     value: int | None
     next_on: date
+    emoji: str | None = None
+    logo_version: int | None = None
 
 
 @dataclass(frozen=True, slots=True)

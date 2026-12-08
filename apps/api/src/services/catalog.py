@@ -2,6 +2,7 @@
 
 import json
 from dataclasses import dataclass
+from decimal import Decimal
 from functools import cache
 from pathlib import Path
 
@@ -20,14 +21,35 @@ class Category:
     color: int
 
 
+_MILLION = Decimal(1_000_000)
+
+
+@dataclass(frozen=True, slots=True)
+class Pricing:
+    """US dollars per million tokens. A request whose input is over `long_context_tokens` is
+    priced entirely at the long rates."""
+
+    input_per_mtok: Decimal
+    output_per_mtok: Decimal
+    long_context_tokens: int
+    long_input_per_mtok: Decimal
+    long_output_per_mtok: Decimal
+
+    def cost(self, input_tokens: int, output_tokens: int) -> Decimal:
+        """What one request cost, in US dollars."""
+        long = input_tokens > self.long_context_tokens
+        per_in = self.long_input_per_mtok if long else self.input_per_mtok
+        per_out = self.long_output_per_mtok if long else self.output_per_mtok
+        return (Decimal(input_tokens) * per_in + Decimal(output_tokens) * per_out) / _MILLION
+
+
 @dataclass(frozen=True, slots=True)
 class AiModel:
-    """A model a person can pick. `fallbacks`: send server-side refusal fallbacks with it."""
+    """The model this server uses for a provider, and what it costs."""
 
     id: str
     label: str
-    tier: str
-    fallbacks: bool
+    prices: Pricing
 
 
 @dataclass(frozen=True, slots=True)
@@ -84,9 +106,24 @@ def load_providers() -> tuple[AiProvider, ...]:
             id=item["id"],
             name=item["name"],
             key_hint=item["key_hint"],
-            models=tuple(AiModel(**m) for m in item["models"]),
+            models=tuple(_model(m) for m in item["models"]),
         )
         for item in _read("ai_providers.json")["providers"]
+    )
+
+
+def _model(item: dict) -> AiModel:
+    prices = item["prices"]
+    return AiModel(
+        id=item["id"],
+        label=item["label"],
+        prices=Pricing(
+            input_per_mtok=Decimal(prices["input_per_mtok"]),
+            output_per_mtok=Decimal(prices["output_per_mtok"]),
+            long_context_tokens=int(prices["long_context_tokens"]),
+            long_input_per_mtok=Decimal(prices["long_input_per_mtok"]),
+            long_output_per_mtok=Decimal(prices["long_output_per_mtok"]),
+        ),
     )
 
 

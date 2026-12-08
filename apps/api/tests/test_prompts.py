@@ -14,10 +14,11 @@ FACTS = ProfileFacts(
 )
 
 
-def test_the_reading_prompt_asks_for_the_four_columns_and_the_persons_details():
+def test_the_reading_prompt_fixes_the_columns_tabular_reads_and_carries_the_persons_details():
     text = render(reading_prompt(FACTS))
-    assert "| Date | Description | Cur | Amount |" in text
-    assert "Visa Galicia" in text and "Main currency is ARS" in text
+    assert "| Date | Description | Cur | Amount | Kind |" in text
+    assert "Never guess a digit" in text and "dd/mm/yyyy" in text
+    assert "Visa Galicia" in text and "Main currency: ARS" in text
 
 
 def test_the_merchant_prompt_carries_rules_memory_threshold_and_language_as_personal():

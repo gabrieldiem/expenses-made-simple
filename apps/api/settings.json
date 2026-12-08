@@ -8,8 +8,8 @@
   },
   "ai": {
     "provider": "anthropic",
-    "reading_model": "claude-haiku-5-5",
-    "merchant_model": "claude-haiku-5-5",
+    "model": "claude-haiku-5-5",
+    "require_zdr": true,
     "ask_below": 90,
     "max_file_mb": 20,
     "reading_max_tokens": 16000,
@@ -26,7 +26,8 @@
     "amount_tolerance_pct": 25
   },
   "imports": {
-    "keep_days": 30
+    "keep_minutes": 60,
+    "max_pending": 5
   },
   "session": {
     "cookie_name": "expenses_session",

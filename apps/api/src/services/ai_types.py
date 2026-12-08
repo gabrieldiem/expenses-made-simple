@@ -1,7 +1,9 @@
 """What the app asks of an AI provider, independent of which provider answers."""
 
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Generic, Protocol, TypeVar
+
+T = TypeVar("T")
 
 
 @dataclass(frozen=True, slots=True)
@@ -10,17 +12,32 @@ class AiCall:
 
     api_key: str
     model: str
-    fallbacks: bool
     max_tokens: int
     effort: str
 
 
 @dataclass(frozen=True, slots=True)
 class Document:
-    """An uploaded statement: a PDF or a picture."""
+    """A statement the model has to look at: a PDF or a picture."""
 
     data: bytes
     media_type: str
+
+
+@dataclass(frozen=True, slots=True)
+class Usage:
+    """Tokens one request used, as the provider counted them."""
+
+    input_tokens: int
+    output_tokens: int
+
+
+@dataclass(frozen=True, slots=True)
+class Reply(Generic[T]):
+    """An answer and what it cost."""
+
+    value: T
+    usage: Usage
 
 
 @dataclass(frozen=True, slots=True)
@@ -37,15 +54,16 @@ class MerchantGuess:
 
 class AiGateway(Protocol):
     """One AI provider. Every method raises a domain error (AiKeyRejected, AiBusy, AiUnavailable,
-    AiRefused, AiRequestRejected) when the provider can't help."""
+    AiRefused, AiRequestRejected) when the provider can't help. Implementations must only use
+    features eligible for Zero Data Retention, and must never log what they send or receive."""
 
     async def check(self, call: AiCall) -> None:
-        """Whether the key works with the model, without spending tokens if possible."""
+        """Whether the key works with the model, without sending any data."""
 
-    async def read_statement(self, call: AiCall, document: Document, system: str) -> str:
-        """The statement copied into a markdown table."""
+    async def read_statement(self, call: AiCall, source: Document | str, system: str) -> Reply[str]:
+        """The statement (a document, or text pulled out of one) copied into a markdown table."""
 
     async def guess_merchants(
         self, call: AiCall, system: str, descriptors: list[str], categories: list[str]
-    ) -> list[MerchantGuess]:
+    ) -> Reply[list[MerchantGuess]]:
         """One guess per descriptor (the model may skip some)."""

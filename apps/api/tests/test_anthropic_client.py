@@ -1,4 +1,5 @@
-"""The Anthropic gateway: what goes over the wire, and how the provider's failures come back."""
+"""The Anthropic gateway: what goes over the wire (only ZDR-eligible features), what comes
+back, and how the provider's failures are reported."""
 
 import json
 
@@ -7,11 +8,10 @@ import pytest
 
 from clients.anthropic_client import AnthropicGateway
 from dependencies import logger
-from services.ai_types import AiCall, Document
+from services.ai_types import AiCall, Document, Usage
 from services.errors import AiBusy, AiKeyRejected, AiRefused
 
-HAIKU = AiCall("sk-ant-test", "claude-haiku-5-5", False, 16000, "low")
-SONNET = AiCall("sk-ant-test", "claude-sonnet-5-5", True, 8000, "medium")
+HAIKU = AiCall("sk-ant-test", "claude-haiku-5-5", 16000, "low")
 
 
 def _message(text: str, stop_reason: str = "end_turn") -> dict:
@@ -23,7 +23,7 @@ def _message(text: str, stop_reason: str = "end_turn") -> dict:
         "content": [{"type": "text", "text": text}],
         "stop_reason": stop_reason,
         "stop_sequence": None,
-        "usage": {"input_tokens": 10, "output_tokens": 5},
+        "usage": {"input_tokens": 1000, "output_tokens": 50, "cache_read_input_tokens": 0},
     }
 
 
@@ -35,27 +35,50 @@ def _gateway(status: int, body: dict, seen: list[httpx2.Request]) -> AnthropicGa
     return AnthropicGateway(logger, transport=httpx2.MockTransport(handle), max_retries=0)
 
 
-async def test_a_pdf_goes_as_a_document_block_with_the_system_prompt_and_low_effort():
+def _body(seen: list[httpx2.Request]) -> dict:
+    return json.loads(seen[0].content)
+
+
+async def test_text_from_a_statement_goes_as_a_plain_text_document_with_low_effort():
     seen: list[httpx2.Request] = []
-    gateway = _gateway(200, _message("| Date | Description | Cur | Amount |"), seen)
-    text = await gateway.read_statement(HAIKU, Document(b"%PDF", "application/pdf"), "Copy it.")
-    assert text == "| Date | Description | Cur | Amount |"
-    body = json.loads(seen[0].content)
+    gateway = _gateway(200, _message("| Date | Description | Cur | Amount | Kind |"), seen)
+    reply = await gateway.read_statement(HAIKU, "05-Dic-25 FARMACITY 215 12.400,00", "Copy it.")
+    assert reply.value.startswith("| Date") and reply.usage == Usage(1000, 50)
+    body = _body(seen)
     assert seen[0].url.path == "/v1/messages" and "beta" not in seen[0].url.query.decode()
+    assert "anthropic-beta" not in seen[0].headers
     assert seen[0].headers["authorization"] == "Bearer sk-ant-test"
     assert (body["model"], body["system"], body["output_config"]) == (
         "claude-haiku-5-5",
         "Copy it.",
         {"effort": "low"},
     )
+    assert "fallbacks" not in body and "thread" not in body
     document = body["messages"][0]["content"][0]
     assert document == {
         "type": "document",
-        "source": {"type": "base64", "media_type": "application/pdf", "data": "JVBERg=="},
+        "source": {
+            "type": "text",
+            "media_type": "text/plain",
+            "data": "05-Dic-25 FARMACITY 215 12.400,00",
+        },
     }
 
 
-async def test_sonnet_asks_for_server_side_fallbacks_and_guesses_come_back_structured():
+async def test_a_scan_goes_inline_never_through_the_files_api():
+    seen: list[httpx2.Request] = []
+    await _gateway(200, _message("| Date |"), seen).read_statement(
+        HAIKU, Document(b"%PDF", "application/pdf"), "Copy it."
+    )
+    block = _body(seen)["messages"][0]["content"][0]
+    assert block == {
+        "type": "document",
+        "source": {"type": "base64", "media_type": "application/pdf", "data": "JVBERg=="},
+    }
+    assert all("/files" not in str(r.url) for r in seen)
+
+
+async def test_guesses_come_back_structured_with_the_categories_as_an_enum():
     seen: list[httpx2.Request] = []
     guesses = {
         "guesses": [
@@ -68,20 +91,16 @@ async def test_sonnet_asks_for_server_side_fallbacks_and_guesses_come_back_struc
             }
         ]
     }
-    gateway = _gateway(200, _message(json.dumps(guesses)), seen)
-    found = await gateway.guess_merchants(
-        SONNET, "Who are they?", ["DLO*RAPPI"], ["dining", "groceries"]
+    reply = await _gateway(200, _message(json.dumps(guesses)), seen).guess_merchants(
+        HAIKU, "Who?", ["DLO*RAPPI"], ["dining", "groceries"]
     )
-    assert [(g.merchant, g.category, g.confidence) for g in found] == [("Rappi", "dining", 93)]
-    body = json.loads(seen[0].content)
-    assert "server-side-fallback-2026-07-01" in seen[0].headers["anthropic-beta"]
-    assert body["fallbacks"] == "default"
-    schema = body["output_config"]["format"]["schema"]
+    assert [(g.merchant, g.confidence) for g in reply.value] == [("Rappi", 93)]
+    schema = _body(seen)["output_config"]["format"]["schema"]
     assert schema["properties"]["guesses"]["items"]["properties"]["category"]["enum"] == [
         "dining",
         "groceries",
     ]
-    assert body["messages"][0]["content"] == "Descriptors:\n- DLO*RAPPI"
+    assert _body(seen)["messages"][0]["content"] == "Descriptors:\n- DLO*RAPPI"
 
 
 @pytest.mark.parametrize(
@@ -89,12 +108,14 @@ async def test_sonnet_asks_for_server_side_fallbacks_and_guesses_come_back_struc
     [(401, AiKeyRejected), (403, AiKeyRejected), (404, AiKeyRejected), (429, AiBusy)],
 )
 async def test_provider_failures_become_domain_errors(status, error):
-    body = {"type": "error", "error": {"type": "x", "message": "no"}}
     with pytest.raises(error):
-        await _gateway(status, body, []).check(HAIKU)
+        await _gateway(
+            status, {"type": "error", "error": {"type": "x", "message": "no"}}, []
+        ).check(HAIKU)
 
 
 async def test_a_refusal_is_reported_rather_than_read_as_an_empty_table():
-    gateway = _gateway(200, _message("", stop_reason="refusal"), [])
     with pytest.raises(AiRefused):
-        await gateway.read_statement(HAIKU, Document(b"img", "image/png"), "Copy it.")
+        await _gateway(200, _message("", stop_reason="refusal"), []).read_statement(
+            HAIKU, "x", "Copy it."
+        )

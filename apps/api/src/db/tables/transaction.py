@@ -36,7 +36,8 @@ class Transaction(Base):  # pylint: disable=too-few-public-methods
     note: Mapped[str] = mapped_column(String(200), default="", server_default="")
     # manual, import or demo.
     source: Mapped[str] = mapped_column(String(8))
-    import_id: Mapped[uuid.UUID | None] = mapped_column(
-        Uuid, ForeignKey("statement_imports.id", ondelete="SET NULL")
+    # The statement line it came from, when it was imported. Null: typed in by hand.
+    descriptor_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("merchant_descriptors.id", ondelete="SET NULL")
     )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

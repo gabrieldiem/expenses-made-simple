@@ -1,35 +1,27 @@
-"""Statement imports: upload, look at what was read, add it to spending or discard it."""
+"""Statement imports: start one, look at what was read, add it to spending or discard it.
+Imports live in memory (pending_imports.py); adding writes the purchases, and nothing else."""
 
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 
+from db.repositories.merchant_descriptor_repository import MerchantDescriptorRepository
 from db.repositories.merchant_repository import MerchantRepository
-from db.repositories.statement_import_repository import StatementImportRepository
 from db.repositories.transaction_repository import TransactionRepository
 from db.tables.merchant import Merchant
-from db.tables.statement_import import StatementImport
+from db.tables.merchant_descriptor import MerchantDescriptor
 from db.tables.transaction import Transaction
 from db.tables.user import User
 from services.descriptor import descriptor_key
-from services.errors import FileNotSupported, FileTooLarge, ImportNotFound, ImportNotReady
+from services.errors import FileTooLarge, ImportNotFound, ImportNotReady
 from services.import_reader import UNKNOWN_BELOW
 from services.import_types import ImportRow
+from services.merchant_matcher import name_key
 from services.payment_method_service import PaymentMethodService
+from services.pending_imports import PendingImport, PendingImports
 from services.spending import GUESSED, UNKNOWN
-
-MEDIA_TYPES = ("application/pdf", "image/jpeg", "image/png", "image/webp", "image/gif")
-_RECENT = 10
-
-
-@dataclass(frozen=True, slots=True)
-class Upload:
-    """A file as it arrived."""
-
-    file_name: str
-    media_type: str
-    data: bytes
+from services.statement_files import StatementFile, kind_of
 
 
 @dataclass(frozen=True, slots=True)
@@ -40,75 +32,75 @@ class AddChoices:
     payment_method_id: uuid.UUID | None = None
 
 
+@dataclass(slots=True)
+class _Learned:
+    """Merchants and descriptors created while adding one import."""
+
+    by_key: dict[str, MerchantDescriptor]
+    by_name: dict[str, Merchant]
+
+
 class ImportService:
-    """Owns `statement_imports` and turns a ready one into purchases."""
+    """Starts imports, and turns a ready one into purchases."""
 
     def __init__(
         self,
-        repositories: tuple[StatementImportRepository, MerchantRepository, TransactionRepository],
+        store: PendingImports,
+        repositories: tuple[
+            MerchantRepository, MerchantDescriptorRepository, TransactionRepository
+        ],
         payment_methods: PaymentMethodService,
-        now: Callable[[], datetime],
-        limits: tuple[int, int],
+        limits: tuple[int, Callable[[], datetime]],
     ) -> None:
-        self._imports, self._merchants, self._transactions = repositories
+        self._store = store
+        self._merchants, self._descriptors, self._transactions = repositories
         self._payment_methods = payment_methods
-        self._now = now
-        self._max_bytes, self._keep_days = limits
+        self._max_bytes, self._now = limits
 
-    async def start(self, user: User, upload: Upload) -> StatementImport:
-        """Store the upload, waiting to be read. Old unfinished imports are cleaned up here."""
-        media_type = upload.media_type.split(";")[0].strip().lower()
-        if media_type not in MEDIA_TYPES:
-            raise FileNotSupported(media_type)
+    def start(self, user: User, upload: StatementFile) -> PendingImport:
+        """Check the file and open a pending import, being read. The caller schedules reading."""
         if not upload.data:
-            raise FileNotSupported("empty")
+            raise FileTooLarge("empty")
         if len(upload.data) > self._max_bytes:
             raise FileTooLarge(str(len(upload.data)))
-        await self._imports.delete_unfinished_before(self._now() - timedelta(days=self._keep_days))
-        return await self._imports.add(
-            StatementImport(
-                user_id=user.id,
-                file_name=(upload.file_name.strip() or "statement")[:200],
-                media_type=media_type,
-                size_bytes=len(upload.data),
-                file=upload.data,
-                status="reading",
-                markdown="",
-                rows=[],
-            )
-        )
+        kind_of(upload)
+        name = (upload.file_name.strip() or "statement")[:200]
+        return self._store.start(user.id, name, upload.media_type, len(upload.data))
 
-    async def get(self, user: User, import_id: uuid.UUID) -> StatementImport:
+    def get(self, user: User, import_id: uuid.UUID) -> PendingImport:
         """One of theirs."""
-        item = await self._imports.get(user.id, import_id)
+        item = self._store.get(user.id, import_id)
         if item is None:
             raise ImportNotFound(str(import_id))
         return item
 
-    async def recent(self, user: User) -> list[StatementImport]:
-        """Their latest imports."""
-        return await self._imports.recent(user.id, _RECENT)
+    def recent(self, user: User) -> list[PendingImport]:
+        """Theirs that this server still remembers."""
+        return self._store.list(user.id)
 
-    async def discard(self, user: User, import_id: uuid.UUID) -> None:
-        """Forget an import. Purchases it already added stay."""
-        await self._imports.delete(await self.get(user, import_id))
+    def discard(self, user: User, import_id: uuid.UUID) -> None:
+        """Forget an import now. Purchases it already added stay."""
+        if not self._store.discard(user.id, import_id):
+            raise ImportNotFound(str(import_id))
 
     async def add(self, user: User, import_id: uuid.UUID, choices: AddChoices) -> int:
-        """Turn a ready import into purchases, creating merchants it guessed. Returns how many."""
-        item = await self.get(user, import_id)
+        """Turn a ready import into purchases, learning new descriptors. Returns how many."""
+        item = self.get(user, import_id)
         if item.status != "ready":
             raise ImportNotReady(item.status)
         method_id = await self._payment_methods.check(user, choices.payment_method_id)
-        created: dict[str, Merchant] = {}
+        existing = {d.descriptor_key: d for d in await self._descriptors.list_for(user.id)}
+        learned = _Learned(by_key=existing, by_name={})
         added = 0
-        for row in (ImportRow.from_json(r) for r in item.rows):
+        for row in item.rows:
             if row.index in choices.skip or row.match == "duplicate":
                 continue
-            merchant = await self._merchant_for(user, row, created)
+            descriptor = await self._descriptor_for(user, row, learned)
             await self._transactions.add(
                 Transaction(
                     user_id=user.id,
-                    merchant_id=merchant.id,
+                    merchant_id=descriptor.merchant_id,
+                    descriptor_id=descriptor.id,
                     occurred_on=date.fromisoformat(row.occurred_on),
                     amount_minor=row.amount_minor,
                     currency=row.currency,
@@ -116,34 +108,52 @@ class ImportService:
                     category=None,
                     note="",
                     source="import",
-                    import_id=item.id,
                 )
             )
             added += 1
         item.status, item.added_count, item.finished_at = "added", added, self._now()
-        await self._imports.save(item)
+        item.forget_content()
         return added
 
-    async def _merchant_for(
-        self, user: User, row: ImportRow, created: dict[str, Merchant]
-    ) -> Merchant:
+    async def _descriptor_for(
+        self, user: User, row: ImportRow, learned: _Learned
+    ) -> MerchantDescriptor:
+        """The descriptor this row came from: known, or new on a known or new merchant."""
+        key = descriptor_key(row.descriptor)
+        if key in learned.by_key:
+            return learned.by_key[key]
+        merchant = await self._merchant_for(user, row, learned)
+        descriptor = await self._descriptors.add(
+            MerchantDescriptor(
+                user_id=user.id,
+                merchant_id=merchant.id,
+                descriptor=row.descriptor,
+                descriptor_key=key,
+            )
+        )
+        learned.by_key[key] = descriptor
+        return descriptor
+
+    async def _merchant_for(self, user: User, row: ImportRow, learned: _Learned) -> Merchant:
         if row.merchant_id is not None:
             merchant = await self._merchants.get(user.id, uuid.UUID(row.merchant_id))
             if merchant is not None:
                 return merchant
-        key = descriptor_key(row.descriptor)
-        if key not in created:
-            unknown = row.match == "unknown" or row.confidence < UNKNOWN_BELOW
-            created[key] = await self._merchants.add(
-                Merchant(
-                    user_id=user.id,
-                    descriptor=row.descriptor,
-                    descriptor_key=key,
-                    name=row.name,
-                    category=row.category,
-                    status=UNKNOWN if unknown else GUESSED,
-                    confidence=row.confidence,
-                    reason=row.reason,
-                )
+        unknown = row.match == "unknown" or row.confidence < UNKNOWN_BELOW
+        name = name_key(row.name)
+        # Two descriptors guessed as the same merchant in one statement are one merchant.
+        if not unknown and name in learned.by_name:
+            return learned.by_name[name]
+        merchant = await self._merchants.add(
+            Merchant(
+                user_id=user.id,
+                name=row.name,
+                category=row.category,
+                status=UNKNOWN if unknown else GUESSED,
+                confidence=row.confidence,
+                reason=row.reason,
             )
-        return created[key]
+        )
+        if not unknown:
+            learned.by_name[name] = merchant
+        return merchant

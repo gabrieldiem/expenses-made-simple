@@ -6,18 +6,30 @@ from pydantic import BaseModel, StringConstraints
 
 from models.common import Trust
 
+Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+
+
+class DescriptorResponse(BaseModel):
+    """One way the bank printed this merchant."""
+
+    id: str
+    descriptor: str
+
 
 class MerchantResponse(BaseModel):
     # pylint: disable=too-many-instance-attributes
-    """A merchant, how sure the AI was, and what it adds up to in the main currency."""
+    """A merchant, its descriptors, how sure the AI was, and what it adds up to in the main
+    currency. The logo is at /merchants/{id}/logo?v={logo_version}."""
 
     id: str
-    descriptor: str | None
     name: str
     category: str
     status: str
     confidence: int
     reason: str
+    emoji: str | None
+    logo_version: int | None
+    descriptors: list[DescriptorResponse]
     purchases: int
     total: int
     trust: Trust
@@ -25,7 +37,7 @@ class MerchantResponse(BaseModel):
 
 
 class MemoryResponse(BaseModel):
-    """The review queue and everything memory knows."""
+    """The review queue and every merchant."""
 
     currency: str
     ask_below: int
@@ -36,11 +48,25 @@ class MemoryResponse(BaseModel):
 class ConfirmMerchantRequest(BaseModel):
     """What it is and where it goes."""
 
-    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+    name: Name
     category: str
 
 
+class PatchMerchantRequest(BaseModel):
+    """Fields to change. `emoji: null` removes it; leaving it out keeps it."""
+
+    name: Name | None = None
+    category: str | None = None
+    emoji: Annotated[str, StringConstraints(max_length=16)] | None = None
+
+
+class MergeMerchantRequest(BaseModel):
+    """The merchant this one becomes part of."""
+
+    into: str
+
+
 class ConfirmMerchantResponse(BaseModel):
-    """The merchant, now confirmed, and how many purchases follow it."""
+    """The merchant after the change."""
 
     merchant: MerchantResponse

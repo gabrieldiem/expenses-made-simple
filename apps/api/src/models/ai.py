@@ -2,28 +2,35 @@
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+
+from models.common import Month
 
 
 class AiSettingsResponse(BaseModel):
-    """Provider, models, threshold and where the key comes from (`yours`, `server`, `none`)."""
+    # pylint: disable=too-many-instance-attributes
+    """Provider, the model every call uses, threshold, where the key comes from (`yours`,
+    `server`, `none`) and Zero Data Retention: required, confirmed, and whether imports may run."""
 
     provider: str
-    reading_model: str
-    merchant_model: str
+    model: str
     ask_below: int
     key_source: Literal["yours", "server", "none"]
     key_hint: str | None
     key_unreadable: bool
+    zdr_confirmed: bool
+    zdr_required: bool
+    zdr_ok: bool
 
 
 class AiChoicesRequest(BaseModel):
-    """New choices."""
+    """The threshold, and whether your key's Anthropic organization has Zero Data Retention.
+    Anything else (like a model) is refused."""
 
-    provider: str
-    reading_model: str
-    merchant_model: str
-    ask_below: int = Field(ge=0, le=100)
+    model_config = ConfigDict(extra="forbid")
+
+    ask_below: int | None = Field(default=None, ge=0, le=100)
+    zdr_confirmed: bool | None = None
 
 
 class AiKeyRequest(BaseModel):
@@ -59,3 +66,37 @@ class RuleRequest(BaseModel):
     """A new rule."""
 
     text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=300)]
+
+
+class UsageTotalsResponse(BaseModel):
+    """Tokens, US dollars and calls."""
+
+    input_tokens: int
+    output_tokens: int
+    cost_usd: str
+    calls: int
+
+
+class UsageMonthResponse(BaseModel):
+    """One month of usage."""
+
+    month: Month
+    totals: UsageTotalsResponse
+
+
+class UsageResponse(BaseModel):
+    """Settings → AI usage. `*_main`: the dollar cost in the main currency, in minor units
+    (null without an exchange rate)."""
+
+    model: str
+    model_label: str
+    input_per_mtok: str
+    output_per_mtok: str
+    this_month: UsageTotalsResponse
+    all_time: UsageTotalsResponse
+    by_job: dict[str, UsageTotalsResponse]
+    by_key: dict[str, UsageTotalsResponse]
+    months: list[UsageMonthResponse]
+    main_currency: str
+    this_month_main: int | None
+    all_time_main: int | None

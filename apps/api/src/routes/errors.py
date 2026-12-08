@@ -33,6 +33,15 @@ _STATUS_AND_CODE: dict[type[Exception], tuple[int, str]] = {
     e.AiRefused: (status.HTTP_422_UNPROCESSABLE_CONTENT, "ai_refused"),
     e.AiRequestRejected: (status.HTTP_422_UNPROCESSABLE_CONTENT, "ai_request_rejected"),
     e.StatementUnreadable: (status.HTTP_422_UNPROCESSABLE_CONTENT, "statement_unreadable"),
+    e.AiZdrUnconfirmed: (status.HTTP_409_CONFLICT, "ai_zdr_unconfirmed"),
+    e.TooManyImports: (status.HTTP_429_TOO_MANY_REQUESTS, "too_many_imports"),
+    e.PdfPasswordNeeded: (status.HTTP_422_UNPROCESSABLE_CONTENT, "pdf_password_needed"),
+    e.PdfPasswordWrong: (status.HTTP_422_UNPROCESSABLE_CONTENT, "pdf_password_wrong"),
+    e.FileUnreadable: (status.HTTP_422_UNPROCESSABLE_CONTENT, "file_unreadable"),
+    e.CannotMergeIntoItself: (status.HTTP_422_UNPROCESSABLE_CONTENT, "cannot_merge_into_itself"),
+    e.ImageTooLarge: (status.HTTP_413_CONTENT_TOO_LARGE, "image_too_large"),
+    e.ImageNotSupported: (status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "image_not_supported"),
+    e.InvalidEmoji: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_emoji"),
 }
 
 
