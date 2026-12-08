@@ -132,8 +132,11 @@ class ImportEditor:
         return await self._parts.categories.add(user, name.strip()[:40], color)
 
     async def add_rule(self, user: User, text: str) -> None:
-        """A sentence the merchant model reads from now on."""
-        await self._parts.rules.add(user, text.strip()[:300])
+        """A sentence the merchant model reads from now on; once, however often it's asked."""
+        sentence = text.strip()[:300]
+        known = {r.text.strip().lower() for r in await self._parts.rules.list(user)}
+        if sentence.lower() not in known:
+            await self._parts.rules.add(user, sentence)
 
     async def _merchant_named(self, user: User, name: str, category: str) -> Merchant:
         """Their merchant with this name, confirmed now that they named it; or a new one."""

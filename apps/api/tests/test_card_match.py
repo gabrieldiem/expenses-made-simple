@@ -8,6 +8,7 @@ def test_the_card_line_is_read_and_unknown_means_nothing():
     assert card_line("Card: Visa Galicia ending 4821\n\n| Date |") == "Visa Galicia ending 4821"
     assert card_line("card: `Amex Gold 1004`") == "Amex Gold 1004"
     assert card_line("Card: unknown\n| a | b | c |") == ""
+    assert card_line("Card: Visa Banco Santander ending unknown") == "Visa Banco Santander"
     assert card_line("| Card: 1 | b | c |") == ""
     assert card_line("| Date | Description |") == ""
 

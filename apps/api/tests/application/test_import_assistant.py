@@ -154,3 +154,54 @@ async def test_someone_elses_import_has_no_assistant_for_them(
     assert (await other_client.post(base, json={"message": "hi"})).status_code == 404
     applied = await other_client.post(f"{base}/proposals/{proposal}", json={"actions": []})
     assert applied.status_code == 404
+
+
+async def test_a_new_answer_never_repeats_a_change_already_proposed(client, me, ai, mid_december):
+    rule = _action("add_rule", value="Anything from Hetzner is Cloud.")
+    first = {"message": "One.", "actions": [rule], "questions": []}
+    again = {
+        "message": "Two.",
+        "actions": [rule, _action("set_merchant", [1], "Carrefour Express")],
+        "questions": [],
+    }
+    item = await _read(client, ai, [first, again])
+    await client.post(f"/api/imports/{item['id']}/assistant", json={"message": "and EXPRESS?"})
+    turns = (await client.get(f"/api/imports/{item['id']}")).json()["assistant"]["turns"]
+    assert [a["type"] for a in turns[2]["proposal"]["actions"]] == ["set_merchant"]
+
+
+async def test_a_rule_they_already_have_isnt_added_twice(client, me, ai, mid_december):
+    await client.post("/api/ai/rules", json={"text": "Anything from Hetzner is Cloud."})
+    answer = {
+        "message": "Saved.",
+        "actions": [_action("add_rule", value="anything from Hetzner is cloud.")],
+        "questions": [],
+    }
+    item = await _read(client, ai, [answer])
+    proposal = item["assistant"]["turns"][0]["proposal"]
+    path = f"/api/imports/{item['id']}/assistant/proposals/{proposal['id']}"
+    await client.post(path, json={"actions": [proposal["actions"][0]["id"]]})
+    rules = [r["text"] for r in (await client.get("/api/ai/rules")).json()]
+    assert rules == ["Anything from Hetzner is Cloud."]
+
+
+async def test_categories_and_cards_named_plainly_are_understood(client, me, ai, mid_december):
+    amex = (await client.post("/api/payment-methods", json={"name": "Amex 1004"})).json()
+    answer = {
+        "message": "Done.",
+        "actions": [
+            _action("new_category", value="Cloud & AI"),
+            _action("set_category", [2], "Cloud & AI"),
+            _action("set_category", [0], "Groceries"),
+            _action("use_payment_method", value="amex 1004"),
+        ],
+        "questions": [],
+    }
+    item = await _read(client, ai, [answer])
+    actions = item["assistant"]["turns"][0]["proposal"]["actions"]
+    assert [(a["type"], a["value"]) for a in actions] == [
+        ("new_category", "Cloud & AI"),
+        ("set_category", "new:Cloud & AI"),
+        ("set_category", "groceries"),
+        ("use_payment_method", amex["id"]),
+    ]

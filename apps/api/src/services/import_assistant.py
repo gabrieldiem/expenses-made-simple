@@ -10,6 +10,7 @@ in memory; it is never stored or logged.
 import json
 from collections.abc import Callable
 from dataclasses import dataclass
+from logging import Logger
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -69,6 +70,7 @@ class AssistantParts:
     ai: AiSettingsService
     prompts: PromptService
     usage: UsageService
+    logger: Logger
 
 
 class ImportAssistant:
@@ -117,11 +119,22 @@ class ImportAssistant:
         """What the model proposed, keeping only actions the app can carry out."""
         raw_actions = [a for a in answer.get("actions") or [] if isinstance(a, dict)]
         checker = _Checker(item.rows, facts, raw_actions)
-        actions = [
-            ProposedAction(self._new_id(), *fields)
-            for fields in (checker.check(a) for a in raw_actions[:MAX_ACTIONS])
-            if fields is not None
-        ]
+        seen = _already_proposed(item)
+        actions, dropped = [], []
+        for raw in raw_actions[:MAX_ACTIONS]:
+            fields = checker.check(raw)
+            if fields is None:
+                dropped.append(str(raw.get("type"))[:24])
+            elif _signature(fields) not in seen:
+                seen.add(_signature(fields))
+                actions.append(ProposedAction(self._new_id(), *fields))
+        if dropped:
+            # Only the action types: what they named could be the person's.
+            self._parts.logger.info(
+                "The assistant proposed %d actions the app can't do: %s",
+                len(dropped),
+                ", ".join(dropped),
+            )
         questions = [
             Question(self._new_id(), text, options)
             for text, options in (_question(q) for q in (answer.get("questions") or []))
@@ -188,6 +201,24 @@ class ImportAssistant:
         return found
 
 
+def _signature(fields: tuple[str, list[int], str, str, str]) -> tuple[str, tuple[int, ...], str]:
+    """What makes two proposed changes the same change: type, lines and value."""
+    kind, rows, value, _, _ = fields
+    return kind, tuple(rows), value.strip().lower()
+
+
+def _already_proposed(item: PendingImport) -> set[tuple[str, tuple[int, ...], str]]:
+    """Changes earlier answers proposed that are still on screen or already applied: a new
+    answer doesn't repeat them."""
+    return {
+        _signature((a.type, a.rows, a.value, a.detail, a.why))
+        for turn in item.assistant.turns
+        if turn.proposal is not None
+        for a in turn.proposal.actions
+        if a.state in ("proposed", "applied")
+    }
+
+
 def _key(value: str) -> str:
     """How a name is matched between `new_category` and `new:<name>`."""
     name = value[len(NEW) :] if value.startswith(NEW) else value
@@ -228,7 +259,12 @@ class _Checker:
         self._editable = {r.index for r in rows if r.match != "duplicate"}
         self._categories = {c.id for c in facts.categories}
         self._own_names = {(c.name or "").lower() for c in facts.categories if c.name}
+        self._category_by_name = {
+            **{c.id.lower(): c.id for c in facts.categories},
+            **{(c.name or "").lower(): c.id for c in facts.categories if c.name},
+        }
         self._methods = {m.id for m in facts.methods}
+        self._method_by_name = {m.name.lower(): m.id for m in facts.methods}
         self._new = {
             kind: {_key(str(a.get("value") or "")) for a in actions if a.get("type") == kind}
             for kind in ("new_category", "new_payment_method")
@@ -241,11 +277,27 @@ class _Checker:
         value = str(raw.get("value") or "").strip()
         detail = str(raw.get("detail") or "").strip()
         why = str(raw.get("why") or "").strip()[: _LIMITS["why"]]
+        value = self._resolved(kind, value)
         if kind not in ACTION_TYPES or not self._fits(kind, rows, value):
             return None
         if kind == "new_payment_method":
             detail = detail if detail in KINDS else "card"
         return kind, rows if self._uses_rows(kind) else [], value, detail, why
+
+    def _resolved(self, kind: str, value: str) -> str:
+        """A category or card named the way people say it, made into what the app needs: its
+        id, or new:<name> when the same answer creates it."""
+        if kind not in ("set_category", "use_payment_method") or value.startswith(NEW):
+            return value
+        if kind == "set_category":
+            known, made, by_name = self._categories, "new_category", self._category_by_name
+        else:
+            known, made, by_name = self._methods, "new_payment_method", self._method_by_name
+        if value in known:
+            return value
+        if _key(value) in self._new[made]:
+            return NEW + value
+        return by_name.get(_key(value), value)
 
     @staticmethod
     def _uses_rows(kind: str) -> bool:

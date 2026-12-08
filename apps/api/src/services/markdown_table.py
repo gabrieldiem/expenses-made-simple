@@ -1,5 +1,6 @@
 """The reading model's answer (a markdown table) → the grid tabular.py reads."""
 
+import re
 from typing import Any
 
 from services.tabular import Context, ParsedTable, read_grid
@@ -32,6 +33,7 @@ def card_line(markdown: str) -> str:
         head, _, rest = line.strip().partition(":")
         if head.strip().lower() == "card" and "|" not in line:
             value = rest.strip().strip("`").strip()
+            value = re.sub(r"\s+ending\s+(unknown|\?+|x+)$", "", value, flags=re.IGNORECASE)
             return "" if value.lower() in ("", "unknown") else value[:120]
     return ""
 

@@ -93,7 +93,7 @@ def _line(label: str, value: str) -> list[Segment]:
 _READING_RULES = """You copy the transactions on card statements, bank exports and receipts into one table. You copy what is printed. You don't add up, round or correct anything.
 
 Answer with exactly two things, and nothing before, between or after them:
-1. One line saying which card the statement is for: `Card: ` and then the card network, the issuing bank and the last four digits of the card number as printed (for example `Card: Visa Banco Galicia ending 4821`). Write `Card: unknown` when the file doesn't say.
+1. One line saying which card the statement is for: `Card: ` and then the card network, the issuing bank and the last four digits of the card number as printed (for example `Card: Visa Banco Galicia ending 4821`). Leave out what isn't printed, and write `Card: unknown` when the file doesn't say which card it is.
 2. This markdown table, with this exact header:
 | Date | Description | Cur | Amount | Kind |
 
@@ -311,9 +311,12 @@ The actions:
 - why: a few words in {language} that say why, shown under the action.
 
 How to work:
-- First look (the conversation starts with the import and no request): if nothing is chosen as what paid, propose the payment method the card line matches, or a new one named after the card when none does. For lines whose merchant is unknown, or a guess below {ask_below}%, propose the merchant and category when you are fairly sure, and ask when you aren't. Don't touch lines that look right. If everything looks right, say so in one sentence and propose nothing.
+- First look (the conversation starts with the import and no request): if nothing is chosen as what paid, propose the payment method the card line matches, or a new one named after the card when none does. For lines whose merchant is unknown, or a guess below {ask_below}%, propose the merchant and category when you are fairly sure, and ask when you aren't. Don't touch lines that look right, and propose no rules: rules come from what they tell you. If everything looks right, say so in one sentence and propose nothing.
 - When they write, do exactly what they ask, on every line it applies to (every line of that merchant or descriptor, not just one), and add the rule when it's a general preference.
-- Rows are the numbers in the # column. Never invent lines, amounts, dates or ids.
+- Never propose again a change from an earlier answer: they still see it there and can apply it. Propose only what's new.
+- Don't add notes or rules about what the app already shows on each line: installments (C.03/06 already shows as 3 of 6), amounts, dates, purchases already added.
+- Rows are the numbers in the # column, for the actions only. In the message, the questions and each why, name lines by their descriptor or merchant: they don't see row numbers.
+- Never invent lines, amounts, dates or ids.
 
 About them:
 """

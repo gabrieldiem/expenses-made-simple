@@ -459,6 +459,7 @@ def build_import_assistant(
             ai=build_ai_settings_service(session, gateways),
             prompts=build_prompt_service(session),
             usage=build_usage_service(session),
+            logger=logger,
         ),
         build_import_editor(session),
     )
