@@ -2,7 +2,7 @@
 
 **Expenses made simple** (repo `expense-simple`) shows a person where their money goes, with lots of charts, in more than one currency (pesos and dollars first: it's built for someone living in Argentina). Purchases come in three ways: typed in by hand, dropped in as a card statement (PDF or picture) that a small AI vision model copies into a markdown table, or the demo seed. A **merchant memory** learns what every odd card descriptor means: the AI guesses, the person confirms once, and every past and future purchase follows. The app is bilingual (English and Argentine Spanish) and works on phones and desktops.
 
-`apps/api/CLAUDE.md` and `apps/web/CLAUDE.md` hold the rules for each app. They load automatically when you work inside that folder. Later work and technical debt live in `BACKLOG.md` (`EXS-N` items).
+`apps/api/CLAUDE.md` and `apps/web/CLAUDE.md` hold the rules for each app. They load automatically when you work inside that folder. Later work and technical debt live in the Expenses made simple project in Plane (`EXS-N` items, through the `plane` MCP server), mirrored in `BACKLOG.md` as the local backup.
 
 The structure and working rules copy gymbros (`gabrieldiem/gymbros`). When something isn't covered here, do what gymbros does.
 
@@ -118,7 +118,7 @@ Most code changes need no documentation change. Agents can read the code.
 
 | Skill | Use it when |
 |---|---|
-| `backlog` | You notice something out of scope, or the user says "pick something from the backlog" |
+| `backlog` | You notice something out of scope, the user says "pick something from the backlog", or they added items in Plane |
 | `run-stack` | Starting the app, checking a change end to end, taking UI screenshots |
 | `new-feature` | Adding a feature that spans DB → service → route → web → i18n |
 

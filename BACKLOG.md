@@ -1,6 +1,6 @@
 # Backlog
 
-Work that matters but isn't the current task. The `backlog` skill (`.claude/skills/backlog/SKILL.md`) describes how to add, pick up and close items.
+Work that matters but isn't the current task. The source of truth is the **Expenses made simple** project in Plane (workspace `gabrieldiem`, items `EXS-N`); this file is the local backup and mirrors it. The `backlog` skill (`.claude/skills/backlog/SKILL.md`) describes how to add, triage, pick up and close items.
 
 Format: ``- [ ] `EXS-N` **Short title** (area, size S/M/L): why it matters / what done looks like. _Added YYYY-MM-DD_``
 
