@@ -25,6 +25,10 @@ Use these names in code (tables, classes, endpoints), API fields and UI copy. Ad
 | Reading model / merchant model | The model that copies statements / the one that identifies merchants | `reading_model`, `merchant_model` |
 | Gateway | One AI provider behind the app's interface | `AiGateway` |
 | Category | Where a purchase is filed (Groceries … Travel); Unsorted when nobody knows | `category` |
+| Own category | One a person made, like Cloud; its id is `c-` and eight hex digits | `OwnCategory`, `own` |
+| Card line | The statement's own words for which card it's for, copied by the reading model | `card` |
+| Assistant | The AI on the review screen that proposes changes and asks; it never changes anything itself | `ImportAssistant` |
+| Proposal / action | What one assistant answer proposes / one change in it, applied only when the person keeps it | `Proposal`, `ProposedAction` |
 | Payment method | A card, account or cash | `payment_method` |
 | Recurring charge | A merchant that charges every month on about the same day | `recurring` |
 | Fixed / everyday | Purchases from recurring merchants / all the others | `fixed` |

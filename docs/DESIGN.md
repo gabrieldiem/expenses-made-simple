@@ -23,7 +23,7 @@ Tokens live in `apps/web/src/styles/tokens.css`, both themes.
 
 ### Chart palette
 
-Eight categorical slots, validated for color-vision deficiency in both themes with the `dataviz` skill's validator (worst adjacent CVD ΔE 10.1 dark, 11.8 light). **The order is the safety mechanism: never reorder, cycle or add a ninth.** Categories map to slots in `apps/api/src/resources/categories.json`; Unsorted and "everyone else" use the neutral `--c0`.
+Eight categorical slots, validated for color-vision deficiency in both themes with the `dataviz` skill's validator (worst adjacent CVD ΔE 10.1 dark, 11.8 light). **The order is the safety mechanism: never reorder, cycle or add a ninth.** Categories map to slots in `apps/api/src/resources/categories.json`; Unsorted and "everyone else" use the neutral `--c0`. A category a person makes shares one of the eight slots (the least used, unless they pick), so two categories can share a color: legends and labels always carry the name.
 
 | Slot | Dark | Light | Category |
 |---|---|---|---|
