@@ -25,3 +25,7 @@ class ImportRow:
     category: str
     confidence: int
     reason: str
+    # purchase or installment; for an installment, which one of how many.
+    kind: str = "purchase"
+    installment_number: int | None = None
+    installment_count: int | None = None

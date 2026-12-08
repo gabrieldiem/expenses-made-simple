@@ -7,7 +7,14 @@ from db.repositories.merchant_repository import MerchantRepository
 from db.repositories.merchant_rule_repository import MerchantRuleRepository
 from db.repositories.transaction_repository import TransactionRepository
 from db.tables.user import User
-from services.prompts import KnownMerchant, ProfileFacts, Segment, merchant_prompt, reading_prompt
+from services.prompts import (
+    KnownMerchant,
+    ProfileFacts,
+    Segment,
+    merchant_prompt,
+    reading_prompt,
+    note_segments,
+)
 from services.spending import CONFIRMED
 
 
@@ -42,11 +49,11 @@ class PromptService:
             other_currencies=tuple(c for c in self._currencies if c != user.main_currency),
         )
 
-    def reading(self, user: User) -> list[Segment]:
-        """The vision prompt."""
-        return reading_prompt(self.facts(user))
+    def reading(self, user: User, note: str = "") -> list[Segment]:
+        """The reading prompt, with the person's note about a previous reading if any."""
+        return reading_prompt(self.facts(user)) + note_segments(note)
 
-    async def merchant(self, user: User, ask_below: int) -> list[Segment]:
+    async def merchant(self, user: User, ask_below: int, note: str = "") -> list[Segment]:
         """The merchant prompt, with their rules and the descriptors of their most used
         confirmed merchants (every store and terminal of one merchant, so variants match)."""
         rules = [rule.text for rule in await self._rules.list_for(user.id)]
@@ -62,8 +69,10 @@ class PromptService:
         )
         known = [
             KnownMerchant(
-                d.descriptor, confirmed[d.merchant_id].name, confirmed[d.merchant_id].category
+                d.descriptor,
+                confirmed[d.merchant_id].name,
+                d.category or confirmed[d.merchant_id].category,
             )
             for d in descriptors[: self._known_limit]
         ]
-        return merchant_prompt(self.facts(user), rules, known, ask_below)
+        return merchant_prompt(self.facts(user), rules, known, ask_below) + note_segments(note)

@@ -1,9 +1,19 @@
 """Statement imports. They live in the server's memory until added or discarded."""
 
 from datetime import date, datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, StringConstraints
+
+
+class InstallmentResponse(BaseModel):
+    """The `number`th of `count` installments, how many are `left` after it, and roughly what
+    the whole purchase comes to (`total_minor`: this installment times `count`)."""
+
+    number: int
+    count: int
+    left: int
+    total_minor: int
 
 
 class ImportRowResponse(BaseModel):
@@ -22,6 +32,8 @@ class ImportRowResponse(BaseModel):
     category: str
     confidence: int
     reason: str
+    kind: Literal["purchase", "installment"]
+    installment: InstallmentResponse | None
 
 
 class ImportUsageResponse(BaseModel):
@@ -67,10 +79,21 @@ class ImportSummaryResponse(BaseModel):
 
 
 class AddImportRequest(BaseModel):
-    """Rows to leave out, and what paid for the rest."""
+    """Rows to leave out, what paid for the rest, and categories picked for rows (by index)."""
 
     skip: list[int] = []
     payment_method_id: str | None = None
+    categories: dict[int, str] = {}
+
+
+Note = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=500)]
+
+
+class RecategorizeRequest(BaseModel):
+    """What's off with the guesses, in the person's words; `remember` keeps it as a rule."""
+
+    note: Note
+    remember: bool = Field(default=False)
 
 
 class AddImportResponse(BaseModel):

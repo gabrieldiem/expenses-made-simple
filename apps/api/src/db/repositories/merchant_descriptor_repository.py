@@ -34,6 +34,11 @@ class MerchantDescriptorRepository:
         await self._session.flush()
         return descriptor
 
+    async def save(self, descriptor: MerchantDescriptor) -> MerchantDescriptor:
+        """Flush changes."""
+        await self._session.flush()
+        return descriptor
+
     async def move(self, user_id: uuid.UUID, source: uuid.UUID, target: uuid.UUID) -> None:
         """Give every descriptor of one merchant to another."""
         await self._session.execute(

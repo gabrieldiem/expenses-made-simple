@@ -134,3 +134,21 @@ def test_a_perfect_reading_of_every_eval_case_scores_full_marks():
             1.0,
             len(case.expected),
         ), case.name
+
+
+@pytest.mark.parametrize(
+    ("descriptor", "expected"),
+    [
+        ("ZARA ALTO PALERMO C.02/06", (2, 6)),
+        ("FRAVEGA CUOTA 3/12", (3, 12)),
+        ("MUEBLES CUOTA 03 DE 06", (3, 6)),
+        ("MERPAGO*MERCADOLIBRE 02/06", (2, 6)),
+        ("STEAMGAMES.COM 4259522", None),
+        ("SOMETHING 7/3", None),
+    ],
+)
+def test_installment_marks(descriptor, expected):
+    from services.installments import installment_of  # pylint: disable=import-outside-toplevel
+
+    found = installment_of(descriptor)
+    assert ((found.number, found.count) if found else None) == expected

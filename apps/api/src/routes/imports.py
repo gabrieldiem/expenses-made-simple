@@ -9,19 +9,28 @@ from urllib.parse import unquote
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, Request, status
 
 from db.tables.user import User
-from dependencies import get_current_user, get_import_jobs, get_import_service
+from dependencies import (
+    get_current_user,
+    get_import_jobs,
+    get_import_reader,
+    get_import_service,
+    get_rule_service,
+)
 from models.errors import error_responses
 from models.imports import (
     AddImportRequest,
     AddImportResponse,
     ImportResponse,
     ImportSummaryResponse,
+    RecategorizeRequest,
 )
 from models.mappers import to_import, to_import_summary
 from routes.ids import parse_id, require_id
 from services.errors import ImportNotFound, PaymentMethodNotFound
 from services.import_jobs import ImportJobs
+from services.import_reader import ImportReader
 from services.import_service import AddChoices, ImportService
+from services.rule_service import RuleService
 from services.statement_files import StatementFile
 
 router = APIRouter(prefix="/imports", tags=["Imports"])
@@ -39,13 +48,16 @@ async def upload(  # pylint: disable=too-many-arguments,too-many-positional-argu
     content_type: str = Header(default=""),
     x_file_name: str = Header(default="statement"),
     x_file_password: str = Header(default=""),
+    x_read_note: str = Header(default=""),
     user: User = Depends(get_current_user),
     imports: ImportService = Depends(get_import_service),
     jobs: ImportJobs = Depends(get_import_jobs),
 ) -> ImportResponse:
     """Send the file as the body, its type as Content-Type, its name URL-encoded in
-    X-File-Name and, for a protected PDF, its password URL-encoded in X-File-Password. Reading
-    starts after this answers: poll GET /imports/{id} until `ready` or `failed`."""
+    X-File-Name and, for a protected PDF, its password URL-encoded in X-File-Password. To read
+    a file again with something the model should know, send that URL-encoded in X-Read-Note: it
+    goes into the reading prompt for this one reading. Reading starts after this answers: poll
+    GET /imports/{id} until `ready` or `failed`."""
     upload_file = StatementFile(
         file_name=unquote(x_file_name),
         media_type=content_type,
@@ -53,7 +65,7 @@ async def upload(  # pylint: disable=too-many-arguments,too-many-positional-argu
         password=unquote(x_file_password),
     )
     item = imports.start(user, upload_file)
-    background.add_task(jobs.read, item, upload_file)
+    background.add_task(jobs.read, item, upload_file, unquote(x_read_note).strip()[:500])
     return to_import(item)
 
 
@@ -92,6 +104,7 @@ async def add(
     choices = AddChoices(
         skip=frozenset(body.skip),
         payment_method_id=parse_id(body.payment_method_id, PaymentMethodNotFound),
+        categories=dict(body.categories),
     )
     added = await imports.add(user, require_id(import_id, ImportNotFound), choices)
     return AddImportResponse(added=added)
@@ -107,3 +120,25 @@ async def discard(
 ) -> None:
     """Forget an import now. Purchases it already added stay."""
     imports.discard(user, require_id(import_id, ImportNotFound))
+
+
+@router.post(
+    "/{import_id}/recategorize",
+    response_model=ImportResponse,
+    responses=error_responses(401, 404, 409, 422, 429, 503),
+)
+async def recategorize(  # pylint: disable=too-many-arguments,too-many-positional-arguments
+    import_id: str,
+    body: RecategorizeRequest,
+    user: User = Depends(get_current_user),
+    imports: ImportService = Depends(get_import_service),
+    reader: ImportReader = Depends(get_import_reader),
+    rules: RuleService = Depends(get_rule_service),
+) -> ImportResponse:
+    """Guess every row's merchant and category again, telling the AI what was off. The note is
+    used for this once; with `remember`, it's also saved as one of your rules."""
+    item = imports.get(user, require_id(import_id, ImportNotFound))
+    if body.remember:
+        await rules.add(user, body.note)
+    await reader.recategorize(item, user, body.note)
+    return to_import(item)

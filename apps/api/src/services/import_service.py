@@ -3,7 +3,7 @@ Imports live in memory (pending_imports.py); adding writes the purchases, and no
 
 import uuid
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime
 
 from db.repositories.merchant_descriptor_repository import MerchantDescriptorRepository
@@ -13,6 +13,7 @@ from db.tables.merchant import Merchant
 from db.tables.merchant_descriptor import MerchantDescriptor
 from db.tables.transaction import Transaction
 from db.tables.user import User
+from services.catalog import UNSORTED, check_category
 from services.descriptor import descriptor_key
 from services.errors import FileTooLarge, ImportNotFound, ImportNotReady
 from services.import_reader import UNKNOWN_BELOW
@@ -26,10 +27,12 @@ from services.statement_files import StatementFile, kind_of
 
 @dataclass(frozen=True, slots=True)
 class AddChoices:
-    """Which rows to leave out, and what paid for the rest."""
+    """Which rows to leave out, what paid for the rest, and the categories the person picked
+    for rows, by index."""
 
     skip: frozenset[int] = frozenset()
     payment_method_id: uuid.UUID | None = None
+    categories: dict[int, str] = field(default_factory=dict)
 
 
 @dataclass(slots=True)
@@ -89,13 +92,17 @@ class ImportService:
         if item.status != "ready":
             raise ImportNotReady(item.status)
         method_id = await self._payment_methods.check(user, choices.payment_method_id)
+        picked = {index: check_category(c) for index, c in choices.categories.items()}
         existing = {d.descriptor_key: d for d in await self._descriptors.list_for(user.id)}
         learned = _Learned(by_key=existing, by_name={})
         added = 0
         for row in item.rows:
             if row.index in choices.skip or row.match == "duplicate":
                 continue
-            descriptor = await self._descriptor_for(user, row, learned)
+            category = picked.get(row.index, row.category)
+            row = replace(row, category=category)
+            descriptor, merchant = await self._descriptor_for(user, row, learned)
+            await self._learn_category(descriptor, merchant, category)
             await self._transactions.add(
                 Transaction(
                     user_id=user.id,
@@ -105,7 +112,7 @@ class ImportService:
                     amount_minor=row.amount_minor,
                     currency=row.currency,
                     payment_method_id=method_id,
-                    category=None,
+                    category=_own_category(category, merchant),
                     note="",
                     source="import",
                 )
@@ -115,13 +122,27 @@ class ImportService:
         item.forget_content()
         return added
 
+    async def _learn_category(
+        self, descriptor: MerchantDescriptor, merchant: Merchant, category: str
+    ) -> None:
+        """Remember a line's category on its descriptor when it isn't its merchant's, so the
+        next statement files it the same way."""
+        own = _own_category(category, merchant)
+        if own != descriptor.category and category != UNSORTED:
+            descriptor.category = own
+            await self._descriptors.save(descriptor)
+
     async def _descriptor_for(
         self, user: User, row: ImportRow, learned: _Learned
-    ) -> MerchantDescriptor:
-        """The descriptor this row came from: known, or new on a known or new merchant."""
+    ) -> tuple[MerchantDescriptor, Merchant]:
+        """The descriptor this row came from, and its merchant: known, or new on a known or new
+        merchant."""
         key = descriptor_key(row.descriptor)
         if key in learned.by_key:
-            return learned.by_key[key]
+            known = learned.by_key[key]
+            merchant = await self._merchants.get(user.id, known.merchant_id)
+            assert merchant is not None  # the foreign key cascades
+            return known, merchant
         merchant = await self._merchant_for(user, row, learned)
         descriptor = await self._descriptors.add(
             MerchantDescriptor(
@@ -132,7 +153,7 @@ class ImportService:
             )
         )
         learned.by_key[key] = descriptor
-        return descriptor
+        return descriptor, merchant
 
     async def _merchant_for(self, user: User, row: ImportRow, learned: _Learned) -> Merchant:
         if row.merchant_id is not None:
@@ -157,3 +178,10 @@ class ImportService:
         if not unknown:
             learned.by_name[name] = merchant
         return merchant
+
+
+def _own_category(category: str, merchant: Merchant) -> str | None:
+    """A line's category when it differs from what its merchant would give; None follows the
+    merchant."""
+    merchant_category = UNSORTED if merchant.status == UNKNOWN else merchant.category
+    return None if category in (merchant_category, UNSORTED) else category

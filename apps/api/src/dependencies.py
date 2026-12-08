@@ -415,6 +415,14 @@ async def _own_session() -> AsyncIterator[AsyncSession]:
         yield session
 
 
+def get_import_reader(
+    session: AsyncSession = DB_SESSION,
+    gateways: dict[str, AiGateway] = Depends(get_ai_gateways),
+) -> ImportReader:
+    """FastAPI dependency provider for ImportReader, in the request's session."""
+    return build_import_reader(session, gateways)
+
+
 def get_import_jobs(gateways: dict[str, AiGateway] = Depends(get_ai_gateways)) -> ImportJobs:
     """Background reading of imports, in sessions of their own. Tests replace it."""
     return ImportJobs(_own_session, partial(build_import_reader, gateways=gateways), logger)

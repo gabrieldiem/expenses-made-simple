@@ -11,12 +11,14 @@ from models.imports import (
     ImportRowResponse,
     ImportSummaryResponse,
     ImportUsageResponse,
+    InstallmentResponse,
 )
 from models.me import MeResponse
 from models.merchants import DescriptorResponse, MerchantResponse
 from models.payment_methods import PaymentMethodResponse
 from models.transactions import MerchantRef, TransactionResponse
 from services.merchant_service import MerchantEntry
+from services.import_types import ImportRow
 from services.pending_imports import PendingImport
 from services.transaction_service import TransactionView
 from services.usage_service import UsageTotals
@@ -97,6 +99,18 @@ def to_merchant(entry: MerchantEntry) -> MerchantResponse:
     )
 
 
+def _installment(row: ImportRow) -> InstallmentResponse | None:
+    """Which installment, and about what the whole purchase comes to: the api does the sum."""
+    if row.installment_number is None or row.installment_count is None:
+        return None
+    return InstallmentResponse(
+        number=row.installment_number,
+        count=row.installment_count,
+        left=row.installment_count - row.installment_number,
+        total_minor=row.amount_minor * row.installment_count,
+    )
+
+
 def to_import(item: PendingImport) -> ImportResponse:
     """An import with its rows."""
     return ImportResponse(
@@ -123,6 +137,8 @@ def to_import(item: PendingImport) -> ImportResponse:
                 category=r.category,
                 confidence=r.confidence,
                 reason=r.reason,
+                kind=r.kind,  # type: ignore[arg-type]
+                installment=_installment(r),
             )
             for r in item.rows
         ],

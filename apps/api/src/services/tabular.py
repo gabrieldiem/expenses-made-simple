@@ -41,6 +41,8 @@ class ParsedRow:
     descriptor: str
     currency: str
     amount_minor: int
+    # purchase or installment, as the reading model marked it; files read here are purchases.
+    kind: str = "purchase"
 
 
 @dataclass(frozen=True, slots=True)
@@ -144,7 +146,7 @@ def _row(
         elif currency is None:
             out.append(SkippedRow(line, text, "unknown_currency"))
         else:
-            out.append(ParsedRow(line, occurred_on, descriptor[:160], currency, minor * sign))
+            out.append(ParsedRow(line, occurred_on, descriptor[:160], currency, minor * sign, kind))
     return out or [SkippedRow(line, text, "not_a_charge")]
 
 

@@ -145,7 +145,14 @@ def merchant_prompt(
         _you(f"{ask_below}%"),
         _p(
             " sure, use the reason to say what you would need to know instead of guessing. "
-            "A wrong category is worse than a question.\n\nRules they gave you:\n"
+            "A wrong category is worse than a question.\n\n"
+            "The category is about what was bought on that line, so lines of one merchant can "
+            "differ. Delivery apps (PEDIDOSYA*, RAPPI*): the merchant is the app, and the "
+            "category follows the order: a market or supermarket order (MARKET, SUPER) is "
+            "groceries; a restaurant, food or a tip (PROPINA) is dining; a membership (PLUS) is "
+            "subscriptions; a service charge (EXTRA) goes with the orders around it. Payment "
+            "processors (MERPAGO*, DLO*): the merchant is the shop or service after the "
+            "asterisk.\n\nRules they gave you:\n"
         ),
     ]
     segments += [s for rule in rules for s in (_p("- "), _you(rule), _p("\n"))] or [
@@ -194,3 +201,15 @@ def merchant_guess_schema(categories: list[str]) -> dict[str, Any]:
         "required": ["guesses"],
         "additionalProperties": False,
     }
+
+
+def note_segments(note: str) -> list[Segment]:
+    """What the person said about the last result, for the model to take into account. It's
+    theirs, so it's marked personal in the preview."""
+    if not note.strip():
+        return []
+    return [
+        _p("\n\nThe person reviewing this statement says about the last result:\n"),
+        _you(note.strip()),
+        _p("\nFollow it where it applies; everything else above still holds.\n"),
+    ]

@@ -22,12 +22,12 @@ class ImportJobs:
         self._build_reader = build_reader
         self._logger = logger
 
-    async def read(self, item: PendingImport, upload: StatementFile) -> None:
+    async def read(self, item: PendingImport, upload: StatementFile, note: str = "") -> None:
         """Read one import and commit what it cost. The upload goes out of scope when this
         returns, which is the only place it ever was."""
         try:
             async with self._sessions() as session:
-                await self._build_reader(session).process(item, upload)
+                await self._build_reader(session).process(item, upload, note)
                 await session.commit()
         except Exception as error:  # pylint: disable=broad-exception-caught
             # Nobody to raise to. Log the type only: a message could quote the statement.

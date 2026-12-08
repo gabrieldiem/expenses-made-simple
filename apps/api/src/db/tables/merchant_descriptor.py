@@ -29,4 +29,7 @@ class MerchantDescriptor(Base):  # pylint: disable=too-few-public-methods
     # As printed, and normalized for matching (services/descriptor.py).
     descriptor: Mapped[str] = mapped_column(String(160))
     descriptor_key: Mapped[str] = mapped_column(String(160))
+    # This descriptor's own category when it differs from its merchant's: PEDIDOSYA*MARKET is
+    # groceries while the rest of PedidosYa is dining. Null follows the merchant.
+    category: Mapped[str | None] = mapped_column(String(30))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

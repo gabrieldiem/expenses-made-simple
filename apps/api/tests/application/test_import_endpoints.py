@@ -233,3 +233,120 @@ async def test_logging_out_forgets_imports_still_waiting(client, me, ai, mid_dec
     await client.post("/api/auth/logout")
     await client.post("/api/auth/dev-login", json={"email": "gabi@example.com"})
     assert (await client.get(f"/api/imports/{item['id']}")).status_code == 404
+
+
+DELIVERY = """| Date | Description | Cur | Amount | Kind |
+|---|---|---|---|---|
+| 2026-12-02 | RAPPI*MARKET | ARS | 40.000,00 | purchase |
+| 2026-12-03 | RAPPI*BURGERS JOE | ARS | 25.000,00 | purchase |
+| 2026-12-04 | RAPPI*PROPINA | ARS | 900,00 | purchase |
+| 2026-12-05 | MERPAGO*TECNOSHOP 02/06 | ARS | 50.000,00 | installment |
+| 2026-12-06 | MERPAGO*FIBRA 11/26 | ARS | 30.000,00 | purchase |
+"""
+DELIVERY_GUESSES = {
+    "RAPPI*MARKET": ("Rappi", "groceries", 92, "A supermarket order through Rappi."),
+    "RAPPI*BURGERS JOE": ("Rappi", "dining", 94, "A restaurant order through Rappi."),
+    "RAPPI*PROPINA": ("Rappi", "dining", 90, "A tip for a delivery."),
+    "MERPAGO*TECNOSHOP 02/06": ("Tecnoshop", "shopping", 91, "An electronics store."),
+    "MERPAGO*FIBRA 11/26": ("Fibra", "home", 93, "Internet bill for November 2026."),
+}
+
+
+async def test_one_delivery_app_files_each_order_by_what_was_bought_and_remembers_it(
+    client, me, ai, mid_december
+):
+    item = await _read(client, ai, markdown=DELIVERY, guesses=DELIVERY_GUESSES)
+    assert [(r["name"], r["category"]) for r in item["rows"][:3]] == [
+        ("Rappi", "groceries"),
+        ("Rappi", "dining"),
+        ("Rappi", "dining"),
+    ]
+    await client.post(f"/api/imports/{item['id']}/add", json={})
+    listed = (await client.get("/api/transactions?month=2026-12")).json()["items"]
+    by_descriptor = {i["descriptor"]: i["category"] for i in listed}
+    assert by_descriptor["RAPPI*MARKET"] == "groceries"
+    assert by_descriptor["RAPPI*BURGERS JOE"] == "dining"
+    [rappi] = [
+        m for m in (await client.get("/api/merchants")).json()["known"] if m["name"] == "Rappi"
+    ]
+    assert len(rappi["descriptors"]) == 3
+    # The next statement: the market order is remembered, a new restaurant joins Rappi as dining.
+    again = DELIVERY.replace(
+        "2026-12-02 | RAPPI*MARKET | ARS | 40.000,00", "2026-12-09 | RAPPI*MARKET | ARS | 41.000,00"
+    )
+    again = again.replace(
+        "2026-12-03 | RAPPI*BURGERS JOE | ARS | 25.000,00",
+        "2026-12-10 | RAPPI*PIZZA NAPOLI | ARS | 18.500,00",
+    )
+    guesses = {"RAPPI*PIZZA NAPOLI": ("Rappi", "dining", 93, "A pizza order through Rappi.")}
+    second = await _read(client, ai, markdown=again, guesses=guesses)
+    rows = {r["descriptor"]: (r["match"], r["category"]) for r in second["rows"]}
+    assert rows["RAPPI*MARKET"] == ("memory", "groceries")
+    assert rows["RAPPI*PIZZA NAPOLI"] == ("name", "dining")
+
+
+async def test_only_lines_the_model_marked_as_installments_say_which_of_how_many(
+    client, me, ai, mid_december
+):
+    item = await _read(client, ai, markdown=DELIVERY, guesses=DELIVERY_GUESSES)
+    rows = {r["descriptor"]: r for r in item["rows"]}
+    assert rows["MERPAGO*TECNOSHOP 02/06"]["installment"] == {
+        "number": 2,
+        "count": 6,
+        "left": 4,
+        "total_minor": 30_000_000,
+    }
+    assert rows["MERPAGO*FIBRA 11/26"]["kind"] == "purchase"
+    assert rows["MERPAGO*FIBRA 11/26"]["installment"] is None
+
+
+async def test_a_category_picked_before_adding_is_kept_and_learned(client, me, ai, mid_december):
+    item = await _read(client, ai, markdown=DELIVERY, guesses=DELIVERY_GUESSES)
+    index = next(r["index"] for r in item["rows"] if r["descriptor"] == "RAPPI*PROPINA")
+    added = await client.post(
+        f"/api/imports/{item['id']}/add", json={"categories": {index: "shopping"}}
+    )
+    assert added.status_code == 200
+    listed = (await client.get("/api/transactions?month=2026-12")).json()["items"]
+    assert {i["descriptor"]: i["category"] for i in listed}["RAPPI*PROPINA"] == "shopping"
+    bad = await _read(client, ai, markdown=DELIVERY, guesses=DELIVERY_GUESSES)
+    refused = await client.post(f"/api/imports/{bad['id']}/add", json={"categories": {0: "nope"}})
+    assert refused.json()["detail"]["code"] == "unknown_category"
+
+
+async def test_recategorizing_tells_the_ai_what_was_off_and_can_keep_it_as_a_rule(
+    client, me, ai, mid_december
+):
+    item = await _read(client, ai, markdown=DELIVERY, guesses=DELIVERY_GUESSES)
+    ai.guesses = {
+        **DELIVERY_GUESSES,
+        "RAPPI*PROPINA": ("Rappi", "shopping", 95, "Tips are extras."),
+    }
+    note = "Rappi tips go with whatever I ordered"
+    redone = await client.post(
+        f"/api/imports/{item['id']}/recategorize", json={"note": note, "remember": True}
+    )
+    assert redone.status_code == 200
+    assert {r["descriptor"]: r["category"] for r in redone.json()["rows"]}[
+        "RAPPI*PROPINA"
+    ] == "shopping"
+    [(_, _, system)] = [c for c in ai.calls if c[0] == "guess"][-1:]
+    assert note in system
+    assert [r["text"] for r in (await client.get("/api/ai/rules")).json()] == [note]
+    await client.post(f"/api/imports/{item['id']}/add", json={})
+    late = await client.post(f"/api/imports/{item['id']}/recategorize", json={"note": note})
+    assert late.status_code == 409
+
+
+async def test_reading_again_with_a_note_puts_it_in_the_reading_prompt(
+    client, me, ai, mid_december
+):
+    headers = {
+        "Content-Type": "application/pdf",
+        "X-File-Name": quote("resumen.pdf"),
+        "X-Read-Note": quote("Dates are month first: it's a US statement"),
+    }
+    ai.markdown, ai.guesses = TABLE, GUESSES
+    await client.post("/api/imports", content=PDF, headers=headers)
+    [(_, _, system)] = [c for c in ai.calls if c[0] == "read"]
+    assert "Dates are month first: it's a US statement" in system
