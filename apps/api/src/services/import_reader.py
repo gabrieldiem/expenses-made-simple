@@ -117,7 +117,7 @@ class ImportReader:
     async def _count(
         self, item: PendingImport, user: User, setup: AiSetup, job: str, usage: Usage
     ) -> None:
-        cost = await self._services.usage.record(user, job, (setup.model, setup.key_source), usage)
+        cost = await self._services.usage.record(user, job, setup, usage)
         item.count(usage, cost)
 
     async def _read_and_match(

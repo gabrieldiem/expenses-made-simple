@@ -105,9 +105,7 @@ class ImportAssistant:
         system = render(assistant_prompt(facts))
         turns = _history(item, _context(item, facts))
         reply = await setup.gateway.assist(setup.merchant, system, turns, assistant_schema())
-        cost = await self._parts.usage.record(
-            user, "assistant", (setup.model, setup.key_source), reply.usage
-        )
+        cost = await self._parts.usage.record(user, "assistant", setup, reply.usage)
         item.count(reply.usage, cost)
         message, proposal = self._proposal(reply.value, item, facts)
         raw = json.dumps(reply.value, ensure_ascii=False)

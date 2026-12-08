@@ -33,12 +33,14 @@ from db.repositories.transaction_repository import TransactionRepository
 from db.repositories.user_repository import UserRepository
 from db.tables.user import User
 from initializers import init_logger
+from services.admin_service import AdminService
 from services.ai_settings_service import AiDefaults, AiSettingsService
 from services.ai_types import AiGateway
 from services.catalog import provider
 from services.category_service import CategoryService
 from services.auth_service import AuthService, NewAccount
 from services.demo_seed import DemoRepositories, DemoSeedService
+from services.errors import AdminOnly
 from services.export_service import ExportService
 from services.google_identity import GoogleSignIn
 from services.import_assistant import AssistantParts, ImportAssistant
@@ -203,6 +205,20 @@ async def get_current_user(
 ) -> User:
     """The signed-in user. Raises NotAuthenticated (→ 401) without a valid session."""
     return await auth.authenticate(token)
+
+
+async def get_admin_user(user: User = Depends(get_current_user)) -> User:
+    """The signed-in user if they're in ADMIN_EMAILS. Anyone else gets AdminOnly (→ 404)."""
+    if not settings.is_admin(user.email):
+        raise AdminOnly(str(user.id))
+    return user
+
+
+def get_admin_service(session: AsyncSession = DB_SESSION) -> AdminService:
+    """FastAPI dependency provider for AdminService."""
+    return AdminService(
+        (AiUsageRepository(session), UserRepository(session)), utc_now, settings.calendar_time_zone
+    )
 
 
 def get_profile_service(session: AsyncSession = DB_SESSION) -> ProfileService:

@@ -9,6 +9,7 @@ from access_log import hide_secret_queries
 from controller import general
 from dependencies import engine, logger, settings
 from routes import (
+    admin,
     ai,
     auth,
     catalog,
@@ -78,5 +79,6 @@ for module in (
     merchants,
     imports,
     overview,
+    admin,
 ):
     app.include_router(module.router, prefix="/api")

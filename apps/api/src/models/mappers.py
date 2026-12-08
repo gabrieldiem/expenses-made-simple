@@ -35,8 +35,8 @@ def money_text(amount: Decimal) -> str:
     return f"{amount.quantize(Decimal('0.00000001'))}"
 
 
-def to_me(user: User) -> MeResponse:
-    """The profile."""
+def to_me(user: User, is_admin: bool = False) -> MeResponse:
+    """The profile, and whether they see the backoffice."""
     return MeResponse(
         id=str(user.id),
         email=user.email,
@@ -49,6 +49,7 @@ def to_me(user: User) -> MeResponse:
         about=user.about,
         rate_kind=user.rate_kind,  # type: ignore[arg-type]
         number_format=user.number_format,  # type: ignore[arg-type]
+        is_admin=is_admin,
     )
 
 

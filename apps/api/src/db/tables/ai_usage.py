@@ -28,6 +28,9 @@ class AiUsage(Base):  # pylint: disable=too-few-public-methods
     model: Mapped[str] = mapped_column(String(60))
     job: Mapped[str] = mapped_column(String(10))
     key_source: Mapped[str] = mapped_column(String(8))
+    # Which key paid: SecretBox.fingerprint and its last four characters. Null before 2026-12.
+    key_id: Mapped[str | None] = mapped_column(String(16), index=True)
+    key_hint: Mapped[str | None] = mapped_column(String(4))
     input_tokens: Mapped[int] = mapped_column(Integer)
     output_tokens: Mapped[int] = mapped_column(Integer)
     # At the price of the day it ran (resources/ai_providers.json).
