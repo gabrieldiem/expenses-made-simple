@@ -11,6 +11,7 @@ Product or technical decisions that are still open. If one blocks work, pick the
 - [ ] `EXS-1` **Backlog tracker** (product, S): gymbros mirrors its backlog to Plane (`GYM-N`). Create an `EXS` project in Plane and point the backlog skill at it, or keep this file as the only source. _Added 2026-12-08_
 - [ ] `EXS-2` **Deploy target** (infra, M): gymbros deploys through Portainer from `main` (`deploy.yml`, `compose.edge.yaml`, smoke test). Decide where this app runs before copying that pipeline. _Added 2026-12-08_
 - [ ] `EXS-3` **Refunds and credits** (product, M): imports skip negative amounts. Decide whether refunds should subtract from their category (and how they show in charts). _Added 2026-12-08_
+- [ ] `EXS-19` **Same date window for imported and typed purchases** (api+web, S): purchases typed by hand must fall within the last 10 years (`services/transaction_service.py` `_OLDEST_YEARS`, `DateOutOfRange`), but imports accept any date; a sample PDF of 2006–2009 statements would have been added as is. Decide whether imports apply the same window (and say so per row) or the manual limit goes. _Added 2026-12-08_
 
 ## Later
 
