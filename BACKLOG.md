@@ -39,3 +39,4 @@ Product or technical decisions that are still open. If one blocks work, pick the
 - [x] `EXPENSESMA-11` **Custom categories**: cancelled 2026-12-08, a duplicate of `EXPENSESMA-21`.
 - [x] `EXPENSESMA-15` **Merge merchants**: closed 2026-12-08, already done in fddbac5 (merchant customization).
 - [x] `EXPENSESMA-21` **Custom categories**: closed 2026-12-08 in PR #1.
+- [x] `EXPENSESMA-22` **Encrypt each person's data so the operator can't read it**: skipped 2026-12-08: with Google sign-in it needs an external key store or something people must remember, and neither is wanted.
