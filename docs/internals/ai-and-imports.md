@@ -1,0 +1,48 @@
+# The AI and statement imports
+
+Why the pipeline is split the way it is, and the traps around it. The rules themselves are in [PRODUCT.md](../PRODUCT.md#statement-imports).
+
+## Two small jobs instead of one big one
+
+A statement goes through two model calls with different jobs:
+
+- **Reading** (`AiGateway.read_statement`): the PDF or picture goes in, a markdown table comes out. The prompt forbids interpretation. This is the expensive part (a whole document of input), so it runs on a small vision model (Haiku 5.5 by default) at low effort.
+- **Understanding merchants** (`AiGateway.guess_merchants`): only the descriptors memory doesn't know, all in one request, with structured output (a JSON schema with the category as an enum). Most imports after the first few send few or none, because memory answers.
+
+Keeping the model to copying means the api can check everything that matters: dates, amounts, currencies and duplicates are parsed in `services/markdown_table.py`, not trusted from the model. A model that adds up a column or fixes a date wrongly can't corrupt totals.
+
+## Prompts are built in one place and shown
+
+`services/prompts.py` builds both prompts as segments, marking the ones that came from the person (profile, threshold, rules, confirmed merchants). `GET /api/ai/prompts/{kind}` returns those same segments, and Settings renders them. If you change what a prompt says, change it there and nowhere else; the preview follows. The prompts are in English for every person; the merchant model writes its reasons in the person's language.
+
+The merchant prompt lists up to `ai.known_merchants_in_prompt` confirmed merchants, most used first, so the model reuses their names for close variants. The descriptors to identify go in the user turn, keeping the system prompt stable between imports.
+
+## Background reading
+
+Reading a statement takes from a few seconds to a minute, longer than a request should hold a connection (and nginx's 30 s proxy timeout). The upload stores the file in the import row and answers 202; `ImportJobs.read` runs after the response in a session of its own and moves the import through `reading → matching → ready` (or `failed` with a code). The web polls `GET /api/imports/{id}` every 1.2 s while it's reading.
+
+Traps:
+
+- The request's session is closed by the time the job runs. Never pass it, or anything loaded through it, into the job; pass the import id.
+- A domain error ends the import as `failed` with a code from `import_reader.FAILURE_CODES`. Anything else is logged with its stack and the import stays in `reading` until it's discarded or cleaned up after `imports.keep_days`.
+- With more than one uvicorn worker, a crashed worker loses its job. That's acceptable at this scale; a queue would be the fix if it ever matters.
+- Tests replace `get_import_jobs` so reading happens inline in the test's transaction, before the upload answers.
+
+## Providers and keys
+
+- Every AI call goes through `AiGateway` (`services/ai_types.py`). `clients/anthropic_client.py` is the only file that imports a provider SDK. It maps the SDK's typed errors to domain errors (key refused, busy or out of credit, unavailable, request rejected, refused) so the web can say what to do.
+- Sonnet and Opus requests carry server-side refusal fallbacks (`fallbacks: "default"`); Haiku has none. Which models get them is data (`resources/ai_providers.json`).
+- **Test** in Settings looks the model up with the key (`models.retrieve`), which spends no tokens.
+- A key a person saves is sealed with Fernet under a key derived from `ENCRYPTION_SECRET` (`services/secret_box.py`) and only its last four characters are ever returned. Changing `ENCRYPTION_SECRET` makes saved keys unreadable; Settings then asks to paste the key again.
+- `ANTHROPIC_API_KEY` is a server-wide fallback for people without their own key. On a public server, pair it with `ALLOWED_EMAILS`, or anyone who signs in spends it.
+
+## Adding a provider
+
+1. A gateway in `clients/` implementing `AiGateway`, mapping that SDK's errors to the same domain errors.
+2. Register it in `dependencies.ai_gateways`.
+3. Its models in `resources/ai_providers.json` (id, label, tier, whether to send fallbacks).
+4. A server-wide key variable, if wanted, in `settings.py`, `.env.example` and both compose files.
+
+## Cost
+
+Each import costs one reading call (the document's tokens plus the table) and at most one merchant call per 60 unknown descriptors. Nothing else in the app calls the AI. Merchant memory, rules and the threshold exist partly to keep the second call small.

@@ -1,0 +1,171 @@
+name: Run tests
+
+on:
+  push:
+    branches-ignore:
+      - "main"
+  pull_request:
+    branches-ignore:
+      - "main"
+  workflow_call:
+
+# A new push to a branch cancels its run in progress.
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+# Every job starts at once, so the slowest job alone sets how long a run takes.
+jobs:
+  secret-leak-scan:
+    name: secrets scan (gitleaks)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Install gitleaks
+        env:
+          GITLEAKS_VERSION: "8.30.1"
+          GITLEAKS_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+        run: |
+          curl -sSLo "$RUNNER_TEMP/gitleaks.tar.gz" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C /usr/local/bin gitleaks
+      - name: Run gitleaks
+        run: gitleaks detect --source . --verbose
+
+  api-lint:
+    name: api lint
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Setup Poetry
+        run: pip install "poetry==2.5.2" && poetry config virtualenvs.create false
+
+      - name: Install dependencies
+        run: poetry install --no-root
+
+      # mypy checks only what changed against its cache: ~2 s instead of ~18 s.
+      - name: Restore the mypy cache
+        uses: actions/cache@v6
+        with:
+          path: apps/api/.mypy_cache
+          key: mypy-${{ hashFiles('apps/api/poetry.lock') }}-${{ github.sha }}
+          restore-keys: mypy-${{ hashFiles('apps/api/poetry.lock') }}-
+
+      - name: Black
+        run: poetry run black --check src tests migrations
+
+      - name: Pylint (one process per core, jobs = 0 in pyproject.toml)
+        run: poetry run pylint src
+
+      - name: Mypy
+        run: poetry run mypy src --check-untyped-defs
+
+  api-test:
+    name: api tests
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: apps/api
+
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: expenses
+          POSTGRES_PASSWORD: expenses
+          POSTGRES_DB: expenses
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -q -h 127.0.0.1 -U expenses -d expenses && psql -h 127.0.0.1 -U expenses -d expenses -tAc 'select 1'"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: "5432"
+      POSTGRES_USER: expenses
+      POSTGRES_PASSWORD: expenses
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Setup Poetry
+        run: pip install "poetry==2.5.2" && poetry config virtualenvs.create false
+
+      - name: Install dependencies
+        run: poetry install --no-root
+
+      - name: Create reports directory
+        run: mkdir -p reports
+
+      # One worker per core (pytest-xdist), each with its own database; worksteal evens out the
+      # slow tests. --durations lists what to look at when the suite gets slow again.
+      - name: Run tests
+        run: poetry run pytest -m "not skip" -n auto --dist worksteal --durations=15 --color=yes --junitxml=reports/junit_report.xml --cov=src --cov-report term --cov-report html:reports/coverage -W ignore::DeprecationWarning
+
+  web-test:
+    name: web tests
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: apps/web
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Unit tests
+        run: npm run test
+
+  web-build:
+    name: web lint and build
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: apps/web
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Build
+        run: npm run build
