@@ -353,8 +353,6 @@ export const en = {
   ai_model_pick: 'Model',
   ai_model_pick_note:
     'The model that reads your statements and guesses merchants. Your pick is yours alone.',
-  ai_model_text_only:
-    'Reads text only: PDFs with text and bank exports work, scans and photos don’t.',
   privacy_title: 'What’s kept',
   privacy_body:
     'Statements are read in memory and dropped right after. Only the purchases you add are saved. Neither the file nor what the AI answered is stored or logged.',
@@ -454,8 +452,8 @@ export const en = {
   err_ai_keys_not_used:
     'This server signs in to its AI provider on its own: there’s no key to save.',
   err_unknown_model: 'This server doesn’t offer that model.',
-  err_model_reads_text_only:
-    'The model you picked reads text only, and this is a scan or a photo. Pick another model in Settings → AI, or import the PDF or export your bank gives you.',
+  err_ai_retention_not_none:
+    'Bedrock says this model would keep what’s sent (its data retention isn’t “none”), so nothing was sent. Set it to “No data retention” in the AWS account and try again.',
   err_load: 'Couldn’t load this.',
 } as const;
 

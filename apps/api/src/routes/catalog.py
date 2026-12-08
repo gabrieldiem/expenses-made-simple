@@ -50,7 +50,6 @@ def _model(model: AiModel) -> AiModelResponse:
     return AiModelResponse(
         id=model.id,
         label=model.label,
-        vision=model.vision,
         prices=PricingResponse(
             input_per_mtok=money_text(p.input_per_mtok),
             output_per_mtok=money_text(p.output_per_mtok),

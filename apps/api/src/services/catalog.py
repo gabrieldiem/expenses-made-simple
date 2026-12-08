@@ -45,13 +45,12 @@ class Pricing:
 
 @dataclass(frozen=True, slots=True)
 class AiModel:
-    """A model a provider offers: how to call it (`api`: anthropic or chat), whether it reads
-    pictures, and what it costs."""
+    """A model a provider offers: how to call it (`api`: anthropic or chat) and what it costs.
+    Every model offered reads pictures too, for scans and photos."""
 
     id: str
     label: str
     api: str
-    vision: bool
     prices: Pricing
 
 
@@ -132,7 +131,6 @@ def _model(item: dict) -> AiModel:
         id=item["id"],
         label=item["label"],
         api=item["api"],
-        vision=bool(item["vision"]),
         prices=Pricing(
             input_per_mtok=Decimal(prices["input_per_mtok"]),
             output_per_mtok=Decimal(prices["output_per_mtok"]),

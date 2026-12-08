@@ -131,18 +131,14 @@ async def test_on_google_cloud_the_server_signs_in_and_no_key_can_be_saved(
     assert (vertex["takes_keys"], vertex["models"][0]["id"]) == (False, "claude-haiku-5-5")
 
 
-async def test_on_bedrock_a_person_picks_haiku_kimi_or_glm_and_calls_go_to_its_gateway(
+async def test_on_bedrock_a_person_picks_haiku_or_kimi_and_calls_go_to_its_gateway(
     client, me, ai, monkeypatch
 ):
     monkeypatch.setattr("dependencies.settings.ai_provider", "bedrock")
     monkeypatch.setattr("dependencies.settings.bedrock_api_key", "ABSK-server")
     monkeypatch.setattr("dependencies.settings.bedrock_no_data_retention", True)
     [bedrock] = (await client.get("/api/catalog")).json()["providers"]
-    assert [(m["label"], m["vision"]) for m in bedrock["models"]] == [
-        ("Claude Haiku 5.5", True),
-        ("Kimi K2.5", True),
-        ("GLM 5", False),
-    ]
+    assert [m["label"] for m in bedrock["models"]] == ["Claude Haiku 5.5", "Kimi K2.5"]
     view = (await client.get("/api/ai")).json()
     assert (view["model"], view["key_source"], view["zdr_ok"]) == (
         "anthropic.claude-haiku-5-5",

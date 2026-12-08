@@ -33,7 +33,7 @@ const CODE_MESSAGES: Record<string, MessageKey> = {
   image_not_supported: 'err_image_not_supported',
   invalid_emoji: 'err_invalid_emoji',
   ai_keys_not_used: 'err_ai_keys_not_used',
-  model_reads_text_only: 'err_model_reads_text_only',
+  ai_retention_not_none: 'err_ai_retention_not_none',
   merchant_not_found: 'err_merchant_not_found',
   unexpected: 'err_generic',
 };

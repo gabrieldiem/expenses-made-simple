@@ -364,8 +364,6 @@ export const es: Messages = {
   ai_model_pick: 'Modelo',
   ai_model_pick_note:
     'El modelo que lee tus resúmenes y adivina los comercios. Lo que elijas es solo para vos.',
-  ai_model_text_only:
-    'Solo lee texto: funcionan los PDF con texto y las exportaciones del banco, no los escaneos ni las fotos.',
   privacy_title: 'Qué se guarda',
   privacy_body:
     'Los resúmenes se leen en memoria y se descartan enseguida. Solo se guardan las compras que agregás. Ni el archivo ni lo que respondió la IA se guardan ni quedan en los logs.',
@@ -465,7 +463,7 @@ export const es: Messages = {
   err_ai_keys_not_used:
     'Este servidor se conecta solo a su proveedor de IA: no hay ninguna clave para guardar.',
   err_unknown_model: 'Este servidor no ofrece ese modelo.',
-  err_model_reads_text_only:
-    'El modelo que elegiste solo lee texto, y esto es un escaneo o una foto. Elegí otro modelo en Ajustes → IA, o importá el PDF o la exportación que te da el banco.',
+  err_ai_retention_not_none:
+    'Bedrock dice que este modelo guardaría lo que se envía (su retención de datos no está en “none”), así que no se envió nada. Ponela en “No data retention” en la cuenta de AWS y probá de nuevo.',
   err_load: 'No se pudo cargar.',
 };

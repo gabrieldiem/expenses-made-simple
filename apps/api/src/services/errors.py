@@ -158,5 +158,6 @@ class AiKeysNotUsed(DomainError):
     """This server signs in to its AI provider on its own (Google Cloud): there's no key to save."""
 
 
-class ModelReadsTextOnly(DomainError):
-    """The chosen model can't look at pictures, and this file is a scan or a photo."""
+class AiRetentionNotNone(DomainError):
+    """The provider says this model would retain what's sent (its retention mode isn't "none"),
+    so nothing is sent. The message is the mode it reported."""

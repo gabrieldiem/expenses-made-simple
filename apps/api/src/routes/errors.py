@@ -43,7 +43,7 @@ _STATUS_AND_CODE: dict[type[Exception], tuple[int, str]] = {
     e.ImageNotSupported: (status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "image_not_supported"),
     e.InvalidEmoji: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_emoji"),
     e.AiKeysNotUsed: (status.HTTP_409_CONFLICT, "ai_keys_not_used"),
-    e.ModelReadsTextOnly: (status.HTTP_422_UNPROCESSABLE_CONTENT, "model_reads_text_only"),
+    e.AiRetentionNotNone: (status.HTTP_409_CONFLICT, "ai_retention_not_none"),
 }
 
 

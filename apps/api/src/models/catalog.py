@@ -21,11 +21,10 @@ class PricingResponse(BaseModel):
 
 
 class AiModelResponse(BaseModel):
-    """A model people can pick, and whether it reads pictures (scans, photos)."""
+    """A model people can pick."""
 
     id: str
     label: str
-    vision: bool
     prices: PricingResponse
 
 

@@ -24,7 +24,6 @@ from services.errors import (
     AiNotConfigured,
     AiZdrUnconfirmed,
     DomainError,
-    ModelReadsTextOnly,
     StatementUnreadable,
 )
 from services.import_types import ImportRow
@@ -44,6 +43,7 @@ _GUESS_BATCH = 60
 FAILURE_CODES: dict[str, str] = {
     "AiNotConfigured": "ai_not_configured",
     "AiZdrUnconfirmed": "ai_zdr_unconfirmed",
+    "AiRetentionNotNone": "ai_retention_not_none",
     "AiKeyRejected": "ai_key_rejected",
     "AiBusy": "ai_busy",
     "AiUnavailable": "ai_unavailable",
@@ -54,7 +54,6 @@ FAILURE_CODES: dict[str, str] = {
     "PdfPasswordWrong": "pdf_password_wrong",
     "FileUnreadable": "file_unreadable",
     "FileNotSupported": "file_not_supported",
-    "ModelReadsTextOnly": "model_reads_text_only",
     "UnknownProvider": "ai_not_configured",
     "UnknownModel": "ai_not_configured",
 }
@@ -123,8 +122,6 @@ class ImportReader:
         else:
             setup = await self._services.ai.setup(user)
             item.model = setup.model.label
-            if extracted.document is not None and not setup.model.vision:
-                raise ModelReadsTextOnly(setup.model.id)
             source = extracted.document if extracted.document is not None else extracted.text
             system = render(self._services.prompts.reading(user))
             reply = await setup.gateway.read_statement(setup.reading, source, system)

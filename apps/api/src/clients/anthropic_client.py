@@ -23,6 +23,7 @@ import httpx2
 import google.auth
 from google.auth.exceptions import DefaultCredentialsError, GoogleAuthError
 
+from clients.bedrock_retention import BedrockRetentionGuard
 from services.ai_types import AiCall, Document, MerchantGuess, Reply, Usage
 from services.errors import (
     AiBusy,
@@ -97,9 +98,11 @@ class AnthropicGateway:
         transport: httpx2.AsyncBaseTransport | None = None,
         max_retries: int = 2,
         vertex: VertexTarget | None = None,
+        retention: BedrockRetentionGuard | None = None,
     ) -> None:
         # pylint: disable=too-many-arguments,too-many-positional-arguments
         self._logger = logger
+        self._retention = retention
         self._base_url = base_url
         self._transport = transport
         self._max_retries = max_retries
@@ -139,6 +142,10 @@ class AnthropicGateway:
             max_retries=self._max_retries,
             http_client=http_client,
         )
+
+    async def _ensure_no_retention(self, call: AiCall) -> None:
+        if self._retention is not None:
+            await self._retention.ensure_none(call.api_key, call.model)
 
     async def _guarded(self, request: Callable[[], Awaitable[T]]) -> T:
         """Run a request, turning the SDK's typed errors into domain errors. Most specific first.
@@ -195,10 +202,12 @@ class AnthropicGateway:
                     messages=[{"role": "user", "content": _CHECK_PROMPT}],
                 )
 
+        await self._ensure_no_retention(call)
         await self._guarded(_retrieve)
 
     async def read_statement(self, call: AiCall, source: Document | str, system: str) -> Reply[str]:
         """The statement as a markdown table, exactly as the model wrote it."""
+        await self._ensure_no_retention(call)
         content = [_source_block(source), {"type": "text", "text": _READ_INSTRUCTION}]
         message = await self._guarded(
             lambda: self._create(call, system, [{"role": "user", "content": content}])
@@ -211,6 +220,7 @@ class AnthropicGateway:
         self, call: AiCall, system: str, descriptors: list[str], categories: list[str]
     ) -> Reply[list[MerchantGuess]]:
         """One structured guess per descriptor."""
+        await self._ensure_no_retention(call)
         output_format = {
             "format": {"type": "json_schema", "schema": merchant_guess_schema(categories)}
         }

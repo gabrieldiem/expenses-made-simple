@@ -18,6 +18,7 @@ import httpx2
 from pypdf import PdfReader
 from pypdf.errors import PdfReadError
 
+from clients.bedrock_retention import BedrockRetentionGuard
 from services.ai_types import AiCall, Document, MerchantGuess, Reply, Usage
 from services.errors import (
     AiBusy,
@@ -105,15 +106,19 @@ class ChatCompletionsGateway:
         transport: httpx2.AsyncBaseTransport | None = None,
         max_retries: int = 2,
         retry_delay: float = 1.0,
+        retention: BedrockRetentionGuard | None = None,
     ) -> None:
         # pylint: disable=too-many-arguments,too-many-positional-arguments
         self._logger = logger
+        self._retention = retention
         self._url = base_url.rstrip("/") + "/chat/completions"
         self._transport = transport
         self._max_retries = max_retries
         self._retry_delay = retry_delay
 
     async def _post(self, call: AiCall, body: dict[str, Any]) -> dict[str, Any]:
+        if self._retention is not None:
+            await self._retention.ensure_none(call.api_key, call.model)
         headers = {"Authorization": f"Bearer {call.api_key}"}
         async with httpx2.AsyncClient(transport=self._transport, timeout=_TIMEOUT_SECONDS) as http:
             for attempt in range(self._max_retries + 1):

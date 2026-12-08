@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import (
 )
 
 from clients.anthropic_client import AnthropicGateway, VertexTarget
+from clients.bedrock_retention import BedrockRetentionGuard
 from clients.chat_completions_client import ChatCompletionsGateway
 from clients.google_oauth_client import GoogleOAuthClient
 from clock import local_today, utc_now
@@ -71,15 +72,24 @@ session_tokens = SessionTokens(settings.session_secret)
 secret_box = SecretBox(settings.encryption_secret)
 # One gateway per provider this server can call. A new provider is a new entry here plus its
 # models in resources/ai_providers.json.
+# Before anything goes to a Bedrock model, Bedrock itself must say it retains nothing.
+bedrock_retention = BedrockRetentionGuard(
+    logger, provider("bedrock").endpoint("chat", settings.bedrock_region), utc_now
+)
+
 # Keyed "provider:api": a model's `api` picks the gateway that speaks it.
 ai_gateways: dict[str, AiGateway] = {
     "anthropic:anthropic": AnthropicGateway(logger),
     "bedrock:anthropic": AnthropicGateway(
-        logger, base_url=provider("bedrock").endpoint("anthropic", settings.bedrock_region)
+        logger,
+        base_url=provider("bedrock").endpoint("anthropic", settings.bedrock_region),
+        retention=bedrock_retention,
     ),
-    # Kimi K2.5 and GLM 5, open-weight models AWS runs, over Bedrock's OpenAI-style endpoint.
+    # Kimi K2.5, an open-weight model AWS runs, over Bedrock's OpenAI-style endpoint.
     "bedrock:chat": ChatCompletionsGateway(
-        logger, base_url=provider("bedrock").endpoint("chat", settings.bedrock_region)
+        logger,
+        base_url=provider("bedrock").endpoint("chat", settings.bedrock_region),
+        retention=bedrock_retention,
     ),
     "vertex:anthropic": AnthropicGateway(
         logger,

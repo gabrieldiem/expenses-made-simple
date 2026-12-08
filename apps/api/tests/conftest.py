@@ -32,6 +32,7 @@ os.environ["ALLOWED_EMAILS"] = ""
 # .env (a Bedrock or Google Cloud setup) must not change what the tests expect.
 for _name, _value in {
     "AI_PROVIDER": "anthropic",
+    "AI_MODEL": "",
     "ANTHROPIC_API_KEY": "",
     "ANTHROPIC_KEY_HAS_ZDR": "false",
     "AWS_BEARER_TOKEN_BEDROCK": "",

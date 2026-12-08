@@ -364,7 +364,6 @@ function AiCard({ ai, catalog }: { ai: AiSettings; catalog: Catalog }) {
               ))}
             </select>
           )}
-          {!model.vision && <p className={styles.textOnly}>{t('ai_model_text_only')}</p>}
           <p>{t(forProvider('ai_runs_on', provider.id), { provider: provider.name })}</p>
           <p className={styles.help}>
             {t('ai_price', {

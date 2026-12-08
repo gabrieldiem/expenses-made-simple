@@ -31,12 +31,11 @@ def test_haiku_is_priced_per_million_tokens_with_the_long_context_rate_above_its
     assert prices.cost(100_001, 1_000) == Decimal("0.0525005")
 
 
-def test_bedrock_offers_haiku_kimi_and_glm_each_through_the_api_it_speaks():
+def test_bedrock_offers_haiku_and_kimi_each_through_the_api_it_speaks():
     bedrock = provider("bedrock")
-    assert [(m.id, m.api, m.vision) for m in bedrock.models] == [
-        ("anthropic.claude-haiku-5-5", "anthropic", True),
-        ("moonshotai.kimi-k2.5", "chat", True),
-        ("zai.glm-5", "chat", False),
+    assert [(m.id, m.api) for m in bedrock.models] == [
+        ("anthropic.claude-haiku-5-5", "anthropic"),
+        ("moonshotai.kimi-k2.5", "chat"),
     ]
     assert bedrock.endpoint("anthropic", "us-east-1") == (
         "https://bedrock-mantle.us-east-1.api.aws/anthropic"

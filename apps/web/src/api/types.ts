@@ -32,8 +32,7 @@ export type Pricing = {
   long_input_per_mtok: string;
   long_output_per_mtok: string;
 };
-/** `vision`: it reads pictures (scans, photos); without it, only PDFs with text and exports. */
-export type AiModel = { id: string; label: string; vision: boolean; prices: Pricing };
+export type AiModel = { id: string; label: string; prices: Pricing };
 export type AiProvider = {
   id: string;
   name: string;

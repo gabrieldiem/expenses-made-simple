@@ -96,7 +96,7 @@ class Settings:
     money_default_currency: str = "ARS"
 
     # Who runs the models (resources/ai_providers.json): anthropic, bedrock or vertex. Bedrock
-    # offers Claude Haiku 5.5, Kimi K2.5 and GLM 5; the others Claude Haiku 5.5 only.
+    # offers Claude Haiku 5.5 and Kimi K2.5; the others Claude Haiku 5.5 only.
     ai_provider: str = "anthropic"
     # The model people get until they pick one in Settings; empty for the provider's first.
     ai_model: str = ""
