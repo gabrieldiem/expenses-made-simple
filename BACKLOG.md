@@ -15,7 +15,6 @@ Product or technical decisions that are still open. If one blocks work, pick the
 
 ## Later
 
-- [ ] `EXPENSESMA-21` **Custom categories** (api+web, M): people want their own categories ("Cloud" for Hetzner), but the catalog is fixed (`resources/categories.json`) and the merchant model can only pick from it, so a note asking for a new category is quietly mapped to the closest one. Done looks like: create, rename and remove categories in Settings, with a color slot rule that keeps the validated palette. _Added 2026-12-08_
 - [ ] `EXPENSESMA-5` **Fetch exchange rates** (api, M): rates are typed by hand. Fetch the official, MEP and card rates daily (a free source such as dolarapi.com, server side) per `rate_kind`, keeping the person's own numbers when they chose "own". _Added 2026-12-08_
 - [ ] `EXPENSESMA-6` **More AI providers** (api+web, M): Anthropic, Amazon Bedrock (Claude Haiku 5.5, Kimi K2.5) and Google Cloud are wired behind `AiGateway`. OpenAI's and Google's own APIs aren't: their data retention terms need an agreement first (see docs/internals/ai-and-imports.md → Adding a provider). _Added 2026-12-08_
 - [ ] `EXPENSESMA-7` **Multi-page and multi-file imports** (api+web, M): one file per import, read in one request. Allow several files at once, and split very long PDFs into pages so a statement never hits the output limit. _Added 2026-12-08_
@@ -39,3 +38,4 @@ Product or technical decisions that are still open. If one blocks work, pick the
 - [x] `EXPENSESMA-3` **Deploy target**: closed 2026-12-08 in df66d08: the Portainer stack `expenses` on gd-edge-br, at expenses.gabrieldiem.com, deployed from `main`.
 - [x] `EXPENSESMA-11` **Custom categories**: cancelled 2026-12-08, a duplicate of `EXPENSESMA-21`.
 - [x] `EXPENSESMA-15` **Merge merchants**: closed 2026-12-08, already done in fddbac5 (merchant customization).
+- [x] `EXPENSESMA-21` **Custom categories**: closed 2026-12-08 in PR #1.
