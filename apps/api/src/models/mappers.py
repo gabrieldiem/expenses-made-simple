@@ -7,11 +7,16 @@ from db.tables.payment_method import PaymentMethod
 from db.tables.user import User
 from models.ai import RuleResponse, UsageTotalsResponse
 from models.imports import (
+    ActionResponse,
+    AssistantResponse,
     ImportResponse,
     ImportRowResponse,
     ImportSummaryResponse,
     ImportUsageResponse,
     InstallmentResponse,
+    ProposalResponse,
+    QuestionResponse,
+    TurnResponse,
 )
 from models.me import MeResponse
 from models.merchants import DescriptorResponse, MerchantResponse
@@ -19,6 +24,7 @@ from models.payment_methods import PaymentMethodResponse
 from models.transactions import MerchantRef, TransactionResponse
 from services.merchant_service import MerchantEntry
 from services.import_types import ImportRow
+from services.assistant_types import Proposal
 from services.pending_imports import PendingImport
 from services.transaction_service import TransactionView
 from services.usage_service import UsageTotals
@@ -126,6 +132,7 @@ def to_import(item: PendingImport) -> ImportResponse:
         markdown=item.markdown,
         card=item.card,
         payment_method_id=item.payment_method_id,
+        assistant=_assistant(item),
         rows=[
             ImportRowResponse(
                 index=r.index,
@@ -155,6 +162,45 @@ def to_import(item: PendingImport) -> ImportResponse:
         ),
         created_at=item.created_at,
         finished_at=item.finished_at,
+    )
+
+
+def _assistant(item: PendingImport) -> AssistantResponse:
+    conversation = item.assistant
+    return AssistantResponse(
+        busy=conversation.busy,
+        notice=conversation.notice,
+        turns=[
+            TurnResponse(
+                role=t.role,  # type: ignore[arg-type]
+                text=t.text,
+                proposal=_proposal(t.proposal) if t.proposal else None,
+            )
+            for t in conversation.turns
+        ],
+    )
+
+
+def _proposal(proposal: Proposal) -> ProposalResponse:
+    return ProposalResponse(
+        id=proposal.id,
+        state=proposal.state,  # type: ignore[arg-type]
+        actions=[
+            ActionResponse(
+                id=a.id,
+                type=a.type,
+                rows=a.rows,
+                value=a.value,
+                detail=a.detail,
+                why=a.why,
+                state=a.state,  # type: ignore[arg-type]
+            )
+            for a in proposal.actions
+        ],
+        questions=[
+            QuestionResponse(id=q.id, text=q.text, options=list(q.options))
+            for q in proposal.questions
+        ],
     )
 
 

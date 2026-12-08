@@ -61,15 +61,17 @@ async def test_usage_adds_up_tokens_and_dollars_by_month_and_job(client, me, ai,
         )
     usage = (await client.get("/api/ai/usage")).json()
     assert usage["model_label"] == "Claude Haiku 5.5"
-    # Neither import was added, so the second guesses COTO again: 2 readings, 2 guesses.
+    # Neither import was added, so the second guesses COTO again: 2 readings, 2 guesses, and
+    # the assistant's first look at each.
     assert usage["this_month"] == {
-        "input_tokens": 30_000,
-        "output_tokens": 2_400,
-        "cost_usd": "0.00420000",
-        "calls": 4,
+        "input_tokens": 40_000,
+        "output_tokens": 3_000,
+        "cost_usd": "0.00550000",
+        "calls": 6,
     }
-    assert usage["by_job"]["reading"]["calls"] == 2 and usage["by_job"]["merchants"]["calls"] == 2
-    assert usage["this_month_main"] == 630  # US$ 0.0042 at 1.500 = $ 6,30
+    jobs = usage["by_job"]
+    assert [jobs[j]["calls"] for j in ("reading", "merchants", "assistant")] == [2, 2, 2]
+    assert usage["this_month_main"] == 825  # US$ 0.0055 at 1.500 = $ 8,25
     assert usage["months"][-1]["month"] == "2026-12" and len(usage["months"]) == 6
 
 

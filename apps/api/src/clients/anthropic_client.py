@@ -24,8 +24,9 @@ import google.auth
 from google.auth.exceptions import DefaultCredentialsError, GoogleAuthError
 
 from clients.bedrock_retention import BedrockRetentionGuard
-from services.ai_types import AiCall, Document, MerchantGuess, Reply, Usage
+from services.ai_types import AiCall, ChatTurn, Document, MerchantGuess, Reply, Usage
 from services.errors import (
+    AiAnswerUnreadable,
     AiBusy,
     AiKeyRejected,
     AiRefused,
@@ -238,3 +239,22 @@ class AnthropicGateway:
         except (ValueError, KeyError, TypeError) as error:
             raise StatementUnreadable("the merchant guesses weren't valid JSON") from error
         return Reply(guesses, _usage(message))
+
+    async def assist(
+        self, call: AiCall, system: str, turns: list[ChatTurn], schema: dict[str, Any]
+    ) -> Reply[dict[str, Any]]:
+        """The import assistant's next answer, as structured output."""
+        await self._ensure_no_retention(call)
+        messages = [
+            {"role": "user" if t.role == "person" else "assistant", "content": t.text}
+            for t in turns
+        ]
+        output_format = {"format": {"type": "json_schema", "schema": schema}}
+        message = await self._guarded(lambda: self._create(call, system, messages, output_format))
+        try:
+            answer = json.loads(_text_of(message))
+        except ValueError as error:
+            raise AiAnswerUnreadable("the assistant's answer wasn't JSON") from error
+        if not isinstance(answer, dict):
+            raise AiAnswerUnreadable("the assistant's answer wasn't an object")
+        return Reply(answer, _usage(message))

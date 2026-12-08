@@ -117,6 +117,13 @@ class ImportEditor:
         kind = kind if kind in KINDS else "card"
         return await self._parts.payment_methods.add(user, name.strip()[:40], kind)
 
+    async def own_category(self, user: User, name: str) -> str | None:
+        """The id of their own category with this name, ignoring case."""
+        for category in await self._parts.categories.list(user):
+            if category.own and (category.name or "").lower() == name.strip().lower():
+                return category.id
+        return None
+
     async def make_category(self, user: User, name: str, color: int | None) -> CategoryView:
         """One of their categories with this name, made if they don't have it."""
         for category in await self._parts.categories.list(user):

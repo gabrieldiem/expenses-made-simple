@@ -77,6 +77,18 @@ class ImportNotFound(DomainError):
     """No such import of yours."""
 
 
+class AiAnswerUnreadable(DomainError):
+    """The model's answer wasn't the JSON it was asked for."""
+
+
+class AssistantBusy(DomainError):
+    """The assistant is still answering the last message."""
+
+
+class ProposalNotFound(DomainError):
+    """No such proposal on this import, or it was already answered."""
+
+
 class ImportRowNotFound(DomainError):
     """The import has no line with that index."""
 

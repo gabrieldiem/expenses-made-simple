@@ -3,7 +3,7 @@
 from datetime import date, datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, StringConstraints
+from pydantic import BaseModel, StringConstraints
 
 
 class InstallmentResponse(BaseModel):
@@ -39,6 +39,57 @@ class ImportRowResponse(BaseModel):
     note: str
 
 
+class ActionResponse(BaseModel):
+    """A change the assistant proposes. `type`: set_category, set_merchant, leave_out,
+    put_back, add_note, use_payment_method, new_payment_method, new_category or add_rule.
+    `value`: a category id or new:<name>, a merchant name, a note, a payment method id or
+    new:<name>, a new name, or a rule; `detail`: card, account or cash for a new payment method.
+    `why` is the assistant's, in the person's language. `state`: proposed, applied, skipped or
+    failed."""
+
+    id: str
+    type: str
+    rows: list[int]
+    value: str
+    detail: str
+    why: str
+    state: Literal["proposed", "applied", "skipped", "failed"]
+
+
+class QuestionResponse(BaseModel):
+    """Something the assistant asks, with options to answer with."""
+
+    id: str
+    text: str
+    options: list[str]
+
+
+class ProposalResponse(BaseModel):
+    """What one answer proposes. `state`: open, or answered once applied or dismissed."""
+
+    id: str
+    state: Literal["open", "answered"]
+    actions: list[ActionResponse]
+    questions: list[QuestionResponse]
+
+
+class TurnResponse(BaseModel):
+    """One message. The assistant's `text` is its own words, in the person's language."""
+
+    role: Literal["person", "assistant"]
+    text: str
+    proposal: ProposalResponse | None
+
+
+class AssistantResponse(BaseModel):
+    """The conversation with the assistant on this import. `busy`: it's answering; poll.
+    `notice`: a code for why its last answer didn't come."""
+
+    busy: bool
+    notice: str | None
+    turns: list[TurnResponse]
+
+
 class ImportUsageResponse(BaseModel):
     """What reading this import cost."""
 
@@ -65,6 +116,7 @@ class ImportResponse(BaseModel):
     card: str
     payment_method_id: str | None
     rows: list[ImportRowResponse]
+    assistant: AssistantResponse
     skipped: dict[str, int]
     added_count: int
     usage: ImportUsageResponse
@@ -91,14 +143,18 @@ class AddImportRequest(BaseModel):
     categories: dict[int, str] = {}
 
 
-Note = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=500)]
+class AssistantMessageRequest(BaseModel):
+    """What the person says to the assistant: a request, or the answer to its question. Empty
+    asks it to take a fresh look."""
+
+    message: Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000)] = ""
 
 
-class RecategorizeRequest(BaseModel):
-    """What's off with the guesses, in the person's words; `remember` keeps it as a rule."""
+class ApplyProposalRequest(BaseModel):
+    """The ids of the proposed actions to carry out; the rest are skipped. Empty dismisses
+    the proposal."""
 
-    note: Note
-    remember: bool = Field(default=False)
+    actions: list[str] = []
 
 
 MerchantName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]

@@ -64,10 +64,11 @@ async def test_a_pdf_with_text_sends_only_its_text_and_each_row_is_matched(
         ("CURSOR, AI POWERED IDE", "ai", "subscriptions"),
     ]
     assert item["skipped"] == {"payment": 1}
+    # Reading, guessing, and the assistant's first look.
     assert item["usage"] == {
-        "input_tokens": 15_000,
-        "output_tokens": 1_200,
-        "cost_usd": "0.00210000",
+        "input_tokens": 20_000,
+        "output_tokens": 1_500,
+        "cost_usd": "0.00275000",
     }
 
 
@@ -152,7 +153,7 @@ async def test_a_csv_with_known_columns_is_read_without_the_ai_reading_it(
     csv = 'Fecha,Detalle,Importe\n01/12/2026,FARMACITY 215,"12.400,00"\n'
     item = await _read(client, ai, data=csv.encode(), media_type="text/csv", name="movs.csv")
     assert (item["status"], item["how"]) == ("ready", "table")
-    assert [kind for kind, _, _ in ai.calls] == ["guess"]
+    assert [kind for kind, _, _ in ai.calls] == ["guess", "assist"]
 
 
 async def test_without_a_key_a_csv_still_imports_with_merchants_left_for_you(
@@ -314,30 +315,6 @@ async def test_a_category_picked_before_adding_is_kept_and_learned(client, me, a
     assert refused.json()["detail"]["code"] == "unknown_category"
 
 
-async def test_recategorizing_tells_the_ai_what_was_off_and_can_keep_it_as_a_rule(
-    client, me, ai, mid_december
-):
-    item = await _read(client, ai, markdown=DELIVERY, guesses=DELIVERY_GUESSES)
-    ai.guesses = {
-        **DELIVERY_GUESSES,
-        "RAPPI*PROPINA": ("Rappi", "shopping", 95, "Tips are extras."),
-    }
-    note = "Rappi tips go with whatever I ordered"
-    redone = await client.post(
-        f"/api/imports/{item['id']}/recategorize", json={"note": note, "remember": True}
-    )
-    assert (redone.status_code, redone.json()["status"]) == (202, "matching")
-    after = (await client.get(f"/api/imports/{item['id']}")).json()
-    assert after["status"] == "ready" and after["notice"] is None
-    assert {r["descriptor"]: r["category"] for r in after["rows"]}["RAPPI*PROPINA"] == "shopping"
-    [(_, _, system)] = [c for c in ai.calls if c[0] == "guess"][-1:]
-    assert note in system
-    assert [r["text"] for r in (await client.get("/api/ai/rules")).json()] == [note]
-    await client.post(f"/api/imports/{item['id']}/add", json={})
-    late = await client.post(f"/api/imports/{item['id']}/recategorize", json={"note": note})
-    assert late.status_code == 409
-
-
 async def test_reading_again_with_a_note_puts_it_in_the_reading_prompt(
     client, me, ai, mid_december
 ):
@@ -350,17 +327,6 @@ async def test_reading_again_with_a_note_puts_it_in_the_reading_prompt(
     await client.post("/api/imports", content=PDF, headers=headers)
     [(_, _, system)] = [c for c in ai.calls if c[0] == "read"]
     assert "Dates are month first: it's a US statement" in system
-
-
-async def test_when_the_ai_cant_guess_again_the_rows_stay_and_the_import_says_why(
-    client, me, ai, mid_december
-):
-    item = await _read(client, ai, markdown=DELIVERY, guesses=DELIVERY_GUESSES)
-    ai.error = AiKeyRejected("401")
-    await client.post(f"/api/imports/{item['id']}/recategorize", json={"note": "try again"})
-    after = (await client.get(f"/api/imports/{item['id']}")).json()
-    assert (after["status"], after["notice"]) == ("ready", "ai_key_rejected")
-    assert after["rows"] == item["rows"]
 
 
 async def test_the_statements_card_picks_the_payment_method_with_its_last_four_digits(

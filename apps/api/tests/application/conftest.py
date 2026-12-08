@@ -10,6 +10,7 @@ from httpx import ASGITransport, AsyncClient
 
 from clock import utc_now
 from dependencies import (
+    build_import_assistant,
     build_import_reader,
     get_ai_gateways,
     get_import_jobs,
@@ -17,7 +18,7 @@ from dependencies import (
     logger,
 )
 from main import app
-from services.ai_types import AiCall, Document, MerchantGuess, Reply, Usage
+from services.ai_types import AiCall, ChatTurn, Document, MerchantGuess, Reply, Usage
 from services.import_jobs import ImportJobs
 from services.pending_imports import PendingImports
 
@@ -25,6 +26,8 @@ from services.pending_imports import PendingImports
 MID_DECEMBER = datetime(2026, 12, 16, 15, tzinfo=UTC)
 READ_USAGE = Usage(input_tokens=12_000, output_tokens=800)
 GUESS_USAGE = Usage(input_tokens=3_000, output_tokens=400)
+ASSIST_USAGE = Usage(input_tokens=5_000, output_tokens=300)
+EMPTY_ANSWER = {"message": "Everything looks right.", "actions": [], "questions": []}
 
 
 @dataclass
@@ -38,6 +41,9 @@ class FakeGateway:
     calls: list[tuple[str, AiCall, str]] = field(default_factory=list)
     sources: list[Document | str] = field(default_factory=list)
     store: PendingImports | None = None
+    # What the assistant answers, in order; once they run out, an answer proposing nothing.
+    answers: list[dict] = field(default_factory=list)
+    turns: list[list[ChatTurn]] = field(default_factory=list)
 
     async def check(self, call: AiCall) -> None:
         self.calls.append(("check", call, ""))
@@ -61,6 +67,17 @@ class FakeGateway:
         guesses = [MerchantGuess(d, *self.guesses[d]) for d in descriptors if d in self.guesses]
         return Reply(guesses, GUESS_USAGE)
 
+    async def assist(
+        self, call: AiCall, system: str, turns: list[ChatTurn], schema: dict
+    ) -> Reply[dict]:
+        self.calls.append(("assist", call, system))
+        self.turns.append(turns)
+        if self.error:
+            raise self.error
+        assert schema["required"] == ["message", "actions", "questions"]
+        answer = self.answers.pop(0) if self.answers else EMPTY_ANSWER
+        return Reply(answer, ASSIST_USAGE)
+
 
 @pytest.fixture
 def ai(db_session) -> FakeGateway:
@@ -77,7 +94,12 @@ def ai(db_session) -> FakeGateway:
     app.dependency_overrides[get_ai_gateways] = lambda: gateways
     app.dependency_overrides[get_pending_imports] = lambda: gateway.store
     app.dependency_overrides[get_import_jobs] = lambda: ImportJobs(
-        _test_session, partial(build_import_reader, gateways=gateways), logger
+        _test_session,
+        (
+            partial(build_import_reader, gateways=gateways),
+            partial(build_import_assistant, gateways=gateways),
+        ),
+        logger,
     )
     yield gateway
     for dependency in (get_ai_gateways, get_import_jobs, get_pending_imports):

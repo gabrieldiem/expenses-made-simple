@@ -16,7 +16,14 @@ from db.tables.user import User
 from services.catalog import UNSORTED
 from services.category_service import CategoryService
 from services.descriptor import descriptor_key
-from services.errors import FileTooLarge, ImportNotFound, ImportNotReady, UnknownCategory
+from services.assistant_types import Turn
+from services.errors import (
+    AssistantBusy,
+    FileTooLarge,
+    ImportNotFound,
+    ImportNotReady,
+    UnknownCategory,
+)
 from services.import_reader import UNKNOWN_BELOW
 from services.import_types import ImportRow
 from services.merchant_matcher import name_key
@@ -85,13 +92,15 @@ class ImportService:
             raise ImportNotReady(item.status)
         return item
 
-    def start_guessing_again(self, user: User, import_id: uuid.UUID) -> PendingImport:
-        """Move a ready import to `matching` for its merchants to be guessed again. Only a ready
-        one: added, discarded, failed or already busy imports can't."""
-        item = self.get(user, import_id)
-        if item.status != "ready":
-            raise ImportNotReady(item.status)
-        item.status, item.notice = "matching", None
+    def ask_assistant(self, user: User, import_id: uuid.UUID, message: str) -> PendingImport:
+        """Add the person's message (none: a fresh look) and mark the assistant as answering.
+        The caller schedules the answer. AssistantBusy while it's still on the last one."""
+        item = self.editable(user, import_id)
+        if item.assistant.busy:
+            raise AssistantBusy(str(import_id))
+        if message.strip():
+            item.assistant.turns.append(Turn("person", message.strip()))
+        item.assistant.busy, item.assistant.notice = True, None
         return item
 
     def recent(self, user: User) -> list[PendingImport]:

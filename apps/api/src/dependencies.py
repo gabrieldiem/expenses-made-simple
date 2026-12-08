@@ -41,6 +41,7 @@ from services.auth_service import AuthService, NewAccount
 from services.demo_seed import DemoRepositories, DemoSeedService
 from services.export_service import ExportService
 from services.google_identity import GoogleSignIn
+from services.import_assistant import AssistantParts, ImportAssistant
 from services.import_edits import EditorParts, ImportEditor
 from services.import_jobs import ImportJobs
 from services.import_reader import ImportReader, ReaderRepositories, ReaderServices
@@ -281,7 +282,7 @@ def build_prompt_service(session: AsyncSession) -> PromptService:
         MerchantRuleRepository(session),
         settings.currencies,
         settings.ai_known_merchants_in_prompt,
-        CategoryService(CategoryRepository(session)),
+        (CategoryService(CategoryRepository(session)), PaymentMethodRepository(session)),
     )
 
 
@@ -448,6 +449,29 @@ def build_import_reader(session: AsyncSession, gateways: dict[str, AiGateway]) -
     )
 
 
+def build_import_assistant(
+    session: AsyncSession, gateways: dict[str, AiGateway]
+) -> ImportAssistant:
+    """ImportAssistant wired to a session."""
+    return ImportAssistant(
+        AssistantParts(
+            users=UserRepository(session),
+            ai=build_ai_settings_service(session, gateways),
+            prompts=build_prompt_service(session),
+            usage=build_usage_service(session),
+        ),
+        build_import_editor(session),
+    )
+
+
+def get_import_assistant(
+    session: AsyncSession = DB_SESSION,
+    gateways: dict[str, AiGateway] = Depends(get_ai_gateways),
+) -> ImportAssistant:
+    """FastAPI dependency provider for ImportAssistant."""
+    return build_import_assistant(session, gateways)
+
+
 @asynccontextmanager
 async def _own_session() -> AsyncIterator[AsyncSession]:
     async with session_factory() as session:
@@ -456,7 +480,14 @@ async def _own_session() -> AsyncIterator[AsyncSession]:
 
 def get_import_jobs(gateways: dict[str, AiGateway] = Depends(get_ai_gateways)) -> ImportJobs:
     """Background reading of imports, in sessions of their own. Tests replace it."""
-    return ImportJobs(_own_session, partial(build_import_reader, gateways=gateways), logger)
+    return ImportJobs(
+        _own_session,
+        (
+            partial(build_import_reader, gateways=gateways),
+            partial(build_import_assistant, gateways=gateways),
+        ),
+        logger,
+    )
 
 
 # --- Operator ---

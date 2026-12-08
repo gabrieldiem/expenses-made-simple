@@ -19,8 +19,9 @@ from pypdf import PdfReader
 from pypdf.errors import PdfReadError
 
 from clients.bedrock_retention import BedrockRetentionGuard
-from services.ai_types import AiCall, Document, MerchantGuess, Reply, Usage
+from services.ai_types import AiCall, ChatTurn, Document, MerchantGuess, Reply, Usage
 from services.errors import (
+    AiAnswerUnreadable,
     AiBusy,
     AiKeyRejected,
     AiRefused,
@@ -201,3 +202,30 @@ class ChatCompletionsGateway:
         except (ValueError, KeyError, TypeError) as error:
             raise StatementUnreadable("the merchant guesses weren't valid JSON") from error
         return Reply(guesses, _usage(body))
+
+    async def assist(
+        self, call: AiCall, system: str, turns: list[ChatTurn], schema: dict[str, Any]
+    ) -> Reply[dict[str, Any]]:
+        """The import assistant's next answer, as strict JSON."""
+        request = {
+            "model": call.model,
+            "max_tokens": call.max_tokens,
+            "temperature": 0,
+            "messages": [{"role": "system", "content": system}]
+            + [
+                {"role": "user" if t.role == "person" else "assistant", "content": t.text}
+                for t in turns
+            ],
+            "response_format": {
+                "type": "json_schema",
+                "json_schema": {"name": "assistant_answer", "strict": True, "schema": schema},
+            },
+        }
+        body = await self._post(call, request)
+        try:
+            answer = json.loads(_text_of(body))
+        except ValueError as error:
+            raise AiAnswerUnreadable("the assistant's answer wasn't JSON") from error
+        if not isinstance(answer, dict):
+            raise AiAnswerUnreadable("the assistant's answer wasn't an object")
+        return Reply(answer, _usage(body))

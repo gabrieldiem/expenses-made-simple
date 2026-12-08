@@ -54,6 +54,7 @@ FAILURE_CODES: dict[str, str] = {
     "AiRefused": "ai_refused",
     "AiRequestRejected": "ai_request_rejected",
     "StatementUnreadable": "statement_unreadable",
+    "AiAnswerUnreadable": "ai_answer_unreadable",
     "PdfPasswordNeeded": "pdf_password_needed",
     "PdfPasswordWrong": "pdf_password_wrong",
     "FileUnreadable": "file_unreadable",
@@ -119,36 +120,6 @@ class ImportReader:
         cost = await self._services.usage.record(user, job, (setup.model, setup.key_source), usage)
         item.count(usage, cost)
 
-    async def recategorize(self, item: PendingImport, note: str) -> None:
-        """Guess every row's merchant and category again, with what the person said about the
-        last guesses. Runs on an import the caller moved to `matching`; it ends `ready` either
-        way: with new rows, or with the old ones and a notice saying why the AI couldn't help."""
-        user = await self._repos.users.get(item.user_id)
-        if user is None or item.status != "matching":
-            return
-        try:
-            await self._guess_again(item, user, note)
-            item.notice = None
-        except DomainError as error:
-            item.notice = FAILURE_CODES.get(type(error).__name__, "unexpected")
-        item.status = "ready"
-
-    async def _guess_again(self, item: PendingImport, user: User, note: str) -> None:
-        parsed = [
-            ParsedRow(
-                r.index,
-                date.fromisoformat(r.occurred_on),
-                r.descriptor,
-                r.currency,
-                r.amount_minor,
-                r.kind,
-            )
-            for r in item.rows
-        ]
-        setup = await self._services.ai.setup(user)
-        item.model = setup.model.label
-        item.rows = await self._match(item, user, parsed, setup, _Guessing(note, every=True))
-
     async def _read_and_match(
         self, item: PendingImport, user: User, upload: StatementFile, note: str
     ) -> None:
@@ -172,7 +143,7 @@ class ImportReader:
             raise StatementUnreadable(f"{len(table.skipped)} rows, none usable")
         item.skipped = Counter(row.reason for row in table.skipped)
         item.status = "matching"
-        item.rows = await self._match(item, user, list(table.rows), setup, _Guessing())
+        item.rows = await self._match(item, user, list(table.rows), setup)
         methods = await self._repos.payment_methods.list_for(user.id)
         item.payment_method_id = method_for_card(item.card, [(str(m.id), m.name) for m in methods])
         item.status = "ready"
@@ -198,7 +169,6 @@ class ImportReader:
         user: User,
         parsed: list[ParsedRow],
         setup: AiSetup | None,
-        guessing: "_Guessing",
     ) -> list[ImportRow]:
         matcher = MerchantMatcher(
             await self._repos.merchants.list_for(user.id),
@@ -208,7 +178,7 @@ class ImportReader:
             {
                 descriptor_key(r.descriptor): r.descriptor
                 for r in parsed
-                if guessing.every or not matcher.find(r.descriptor)
+                if not matcher.find(r.descriptor)
             }.values()
         )
         guesses: dict[str, MerchantGuess] = {}
@@ -217,7 +187,7 @@ class ImportReader:
         if to_guess:
             setup = await self._setup_for_guesses(item, user, setup)
             if setup is not None:
-                guesses = await self._guess(item, user, (to_guess, ids), setup, guessing.note)
+                guesses = await self._guess(item, user, (to_guess, ids), setup)
         rows = []
         for index, row in enumerate(parsed):
             found = matcher.find(row.descriptor)
@@ -265,11 +235,9 @@ class ImportReader:
         user: User,
         asked: tuple[list[str], tuple[str, ...]],
         setup: AiSetup,
-        note: str,
     ) -> dict[str, MerchantGuess]:
-        # pylint: disable=too-many-arguments,too-many-positional-arguments
         descriptors, ids = asked
-        system = render(await self._services.prompts.merchant(user, setup.ask_below, note))
+        system = render(await self._services.prompts.merchant(user, setup.ask_below))
         found: dict[str, MerchantGuess] = {}
         for start in range(0, len(descriptors), _GUESS_BATCH):
             batch = descriptors[start : start + _GUESS_BATCH]
@@ -278,15 +246,6 @@ class ImportReader:
             for guess in reply.value:
                 found[descriptor_key(guess.descriptor)] = guess
         return found
-
-
-@dataclass(frozen=True, slots=True)
-class _Guessing:
-    """What to ask the merchant model: only the descriptors memory doesn't know, or `every`
-    one again, with the person's `note` about the last guesses."""
-
-    note: str = ""
-    every: bool = False
 
 
 def _trusted(guess: MerchantGuess, ask_below: int, ids: tuple[str, ...]) -> bool:
