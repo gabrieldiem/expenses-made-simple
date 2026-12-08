@@ -89,7 +89,12 @@ describe('import', () => {
     expect(screen.getByText('AI guess 93%')).toBeInTheDocument();
     expect(screen.getByText('Already added')).toBeInTheDocument();
     expect(screen.getByRole('cell', { name: 'COTO CICSA SUC 112' })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('radio', { name: 'Raw' }));
+    expect(
+      screen.getByText(
+        /AI for this import \(Claude Haiku 5\.5\): 12\.000 tokens in · 800 out · US\$ 0,0016/,
+      ),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('radio', { name: 'Text' }));
     expect(screen.getByText(/\| 02\/12 \| COTO CICSA SUC 112/)).toBeInTheDocument();
     expect(
       screen.getByText(/Installment 2 of 6 · 4 to go · whole purchase ≈ \$ 190\.000/),
@@ -100,7 +105,6 @@ describe('import', () => {
     );
     expect(screen.getByText(/got only the text of the PDF/)).toBeInTheDocument();
     expect(screen.getByText('Left out: payments (1)')).toBeInTheDocument();
-    expect(screen.getByText(/US\$ 0\.0016/)).toBeInTheDocument();
     expect(screen.getByLabelText('Include Coto', { selector: ':disabled' })).not.toBeChecked();
     await userEvent.click(screen.getByLabelText('Include Cursor'));
     await userEvent.selectOptions(screen.getByLabelText('Paid with'), 'p1');
@@ -170,6 +174,15 @@ describe('import', () => {
       'X-Read-Note': 'US%20dates',
     });
     expect(await screen.findByText('Reading the statement…')).toBeInTheDocument();
+  });
+});
+
+describe('working out merchants', () => {
+  it('says so while merchants and categories are being worked out', async () => {
+    mockApi({ ...BASE, 'GET /api/imports/i1': [200, anImport({ status: 'matching', rows: [] })] });
+    renderApp('/import?id=i1');
+    expect(await screen.findByText('Working out merchants and categories…')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add to my spending' })).not.toBeInTheDocument();
   });
 });
 

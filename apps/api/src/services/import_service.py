@@ -77,6 +77,15 @@ class ImportService:
             raise ImportNotFound(str(import_id))
         return item
 
+    def start_guessing_again(self, user: User, import_id: uuid.UUID) -> PendingImport:
+        """Move a ready import to `matching` for its merchants to be guessed again. Only a ready
+        one: added, discarded, failed or already busy imports can't."""
+        item = self.get(user, import_id)
+        if item.status != "ready":
+            raise ImportNotReady(item.status)
+        item.status, item.notice = "matching", None
+        return item
+
     def recent(self, user: User) -> list[PendingImport]:
         """Theirs that this server still remembers."""
         return self._store.list(user.id)

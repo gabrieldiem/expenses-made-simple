@@ -326,10 +326,10 @@ async def test_recategorizing_tells_the_ai_what_was_off_and_can_keep_it_as_a_rul
     redone = await client.post(
         f"/api/imports/{item['id']}/recategorize", json={"note": note, "remember": True}
     )
-    assert redone.status_code == 200
-    assert {r["descriptor"]: r["category"] for r in redone.json()["rows"]}[
-        "RAPPI*PROPINA"
-    ] == "shopping"
+    assert (redone.status_code, redone.json()["status"]) == (202, "matching")
+    after = (await client.get(f"/api/imports/{item['id']}")).json()
+    assert after["status"] == "ready" and after["notice"] is None
+    assert {r["descriptor"]: r["category"] for r in after["rows"]}["RAPPI*PROPINA"] == "shopping"
     [(_, _, system)] = [c for c in ai.calls if c[0] == "guess"][-1:]
     assert note in system
     assert [r["text"] for r in (await client.get("/api/ai/rules")).json()] == [note]
@@ -350,3 +350,14 @@ async def test_reading_again_with_a_note_puts_it_in_the_reading_prompt(
     await client.post("/api/imports", content=PDF, headers=headers)
     [(_, _, system)] = [c for c in ai.calls if c[0] == "read"]
     assert "Dates are month first: it's a US statement" in system
+
+
+async def test_when_the_ai_cant_guess_again_the_rows_stay_and_the_import_says_why(
+    client, me, ai, mid_december
+):
+    item = await _read(client, ai, markdown=DELIVERY, guesses=DELIVERY_GUESSES)
+    ai.error = AiKeyRejected("401")
+    await client.post(f"/api/imports/{item['id']}/recategorize", json={"note": "try again"})
+    after = (await client.get(f"/api/imports/{item['id']}")).json()
+    assert (after["status"], after["notice"]) == ("ready", "ai_key_rejected")
+    assert after["rows"] == item["rows"]

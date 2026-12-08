@@ -309,11 +309,6 @@
   white-space: pre;
 }
 
-.markdown div {
-  animation: line-in 0.35s var(--ease) both;
-  animation-delay: calc(min(var(--i), 60) * 45ms);
-}
-
 @keyframes line-in {
   from {
     opacity: 0;
@@ -714,4 +709,44 @@
   margin: 4px 0 0;
   font-size: 13px;
   color: var(--ink-2);
+}
+
+.matchingHead {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  margin-bottom: 12px;
+}
+
+.matchingHead > svg {
+  margin-top: 2px;
+  color: var(--accent);
+}
+
+.spin {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spin {
+    animation: none;
+  }
+}
+
+.cost {
+  margin: 12px 0 0;
+  font-size: 12.5px;
+  color: var(--ink-2);
+  text-align: right;
+}
+
+.rows > .notice {
+  margin: 0 0 10px;
+  font-size: 13px;
 }

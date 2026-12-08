@@ -55,6 +55,8 @@ class FakeGateway:
         self, call: AiCall, system: str, descriptors: list[str], categories: list[str]
     ) -> Reply[list[MerchantGuess]]:
         self.calls.append(("guess", call, system))
+        if self.error:
+            raise self.error
         assert "unsorted" not in categories
         guesses = [MerchantGuess(d, *self.guesses[d]) for d in descriptors if d in self.guesses]
         return Reply(guesses, GUESS_USAGE)

@@ -34,3 +34,16 @@ class ImportJobs:
             self._logger.error("Reading import %s crashed: %s", item.id, type(error).__name__)
             item.status, item.error_code = "failed", "unexpected"
             item.forget_content()
+
+    async def recategorize(self, item: PendingImport, note: str) -> None:
+        """Guess an import's merchants and categories again, in the background: on a whole
+        statement it takes longer than a request should wait. Whatever happens, the rows stay."""
+        try:
+            async with self._sessions() as session:
+                await self._build_reader(session).recategorize(item, note)
+                await session.commit()
+        except Exception as error:  # pylint: disable=broad-exception-caught
+            self._logger.error(
+                "Guessing import %s again crashed: %s", item.id, type(error).__name__
+            )
+            item.status, item.notice = "ready", "unexpected"

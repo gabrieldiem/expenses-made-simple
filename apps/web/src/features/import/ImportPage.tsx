@@ -1,6 +1,7 @@
 import {
   ArrowRight,
   FileSearch,
+  Loader2,
   Lock,
   MessageSquareText,
   Plus,
@@ -294,6 +295,7 @@ function ImportRun({ id }: { id: string }) {
         ))}
       </ol>
       {item.status === 'failed' ? <Failed item={item} /> : <Reading item={item} />}
+      {item.status === 'matching' && <Matching again={item.rows.length > 0} />}
       {item.status === 'ready' && <Rows item={item} />}
     </>
   );
@@ -367,7 +369,40 @@ function Reading({ item }: { item: StatementImport }) {
   );
 }
 
+/** While merchants and categories are being worked out: the first time after reading, or
+ * again after the person's note. The page polls until it's done. */
+function Matching({ again }: { again: boolean }) {
+  const { t } = useI18n();
+  return (
+    <section className={cx(ui.card, styles.rows)} aria-busy="true" aria-live="polite">
+      <div className={styles.matchingHead}>
+        <Loader2 aria-hidden="true" size={18} className={styles.spin} />
+        <div>
+          <h2 className={ui.title}>{t(again ? 'imp_matching_again' : 'imp_matching')}</h2>
+          <p className={ui.sub}>{t('imp_matching_sub')}</p>
+        </div>
+      </div>
+      <LoadingBlock rows={5} />
+    </section>
+  );
+}
+
 const KEPT_KINDS = ['purchase', 'installment'];
+const COLUMN_KEYS: Record<string, MessageKey> = {
+  date: 'col_date',
+  description: 'col_description',
+  cur: 'col_currency',
+  amount: 'col_amount',
+  kind: 'col_type',
+};
+const KIND_KEYS: Record<string, MessageKey> = {
+  purchase: 'line_purchase',
+  installment: 'line_installment',
+  payment: 'line_payment',
+  refund: 'line_refund',
+  fee: 'line_fee',
+  tax: 'line_tax',
+};
 
 /** The model's markdown drawn as a table. Lines it marked as payments, refunds, fees or taxes
  * are greyed: the app leaves those out. Presentation only; the api did the reading. */
@@ -391,11 +426,14 @@ function ModelTable({ markdown }: { markdown: string }) {
       <table className={styles.modelTable}>
         <thead>
           <tr>
-            {header.map((h) => (
-              <th key={h} scope="col">
-                {h}
-              </th>
-            ))}
+            {header.map((h) => {
+              const key = COLUMN_KEYS[h.toLowerCase()];
+              return (
+                <th key={h} scope="col">
+                  {key ? t(key) : h}
+                </th>
+              );
+            })}
           </tr>
         </thead>
         <tbody>
@@ -408,11 +446,14 @@ function ModelTable({ markdown }: { markdown: string }) {
                 className={leftOut ? styles.leftOut : undefined}
                 title={leftOut ? t('imp_left_out') : undefined}
               >
-                {row.map((cell, j) => (
-                  <td key={j} className={j === row.length - 2 ? 'num' : undefined}>
-                    {cell}
-                  </td>
-                ))}
+                {row.map((cell, j) => {
+                  const kindKey = j === kindAt ? KIND_KEYS[kind] : undefined;
+                  return (
+                    <td key={j} className={j === row.length - 2 ? 'num' : undefined}>
+                      {kindKey ? t(kindKey) : cell}
+                    </td>
+                  );
+                })}
               </tr>
             );
           })}
@@ -438,30 +479,16 @@ const SKIP_KEYS: Record<string, MessageKey> = {
   unreadable: 'skip_unreadable',
 };
 
-/** What reading cost, what was left out, and anything the person should know. */
+/** What the app left out of the rundown, and why. */
 function ReadingFacts({ item }: { item: StatementImport }) {
   const { t } = useI18n();
   const skipped = Object.entries(item.skipped)
     .map(([reason, count]) => t(SKIP_KEYS[reason] ?? 'skip_other', { count }))
     .join(' · ');
-  const spent = item.usage.input_tokens + item.usage.output_tokens > 0;
+  if (!skipped) return null;
   return (
     <div className={styles.facts}>
-      {spent && (
-        <span>
-          {t('imp_usage', {
-            input: item.usage.input_tokens,
-            output: item.usage.output_tokens,
-            cost: Number(item.usage.cost_usd).toFixed(4),
-          })}
-        </span>
-      )}
-      {skipped && <span>{t('imp_skipped', { list: skipped })}</span>}
-      {item.notice && (
-        <span className={styles.notice}>
-          {t('imp_notice', { reason: t(codeMessageKey(item.notice)) })}
-        </span>
-      )}
+      <span>{t('imp_skipped', { list: skipped })}</span>
     </div>
   );
 }
@@ -510,6 +537,11 @@ function Rows({ item }: { item: StatementImport }) {
             <p className={ui.sub}>{t('imp_rows_sub')}</p>
           </div>
         </div>
+        {item.notice && (
+          <p className={styles.notice} role="status">
+            {t('imp_notice', { reason: t(codeMessageKey(item.notice)) })}
+          </p>
+        )}
         {item.rows.map((row, i) => (
           <ReviewRow
             key={row.index}
@@ -578,9 +610,28 @@ function Rows({ item }: { item: StatementImport }) {
             {t('imp_add')}
           </Button>
         </div>
+        <AiCost item={item} />
       </section>
       <AskTheAi item={item} onRecategorized={() => setPicked({})} />
     </>
+  );
+}
+
+/** What the AI cost for this import so far: reading plus every guess, in tokens and dollars. */
+function AiCost({ item }: { item: StatementImport }) {
+  const { t, n, numbers } = useI18n();
+  const { input_tokens: input, output_tokens: output, cost_usd: cost } = item.usage;
+  if (input + output === 0) {
+    return <p className={styles.cost}>{t('imp_cost_none')}</p>;
+  }
+  const dollars = new Intl.NumberFormat(numbers, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 4,
+  }).format(Number(cost));
+  return (
+    <p className={styles.cost}>
+      {t('imp_cost', { model: item.model, input: n(input), output: n(output), cost: dollars })}
+    </p>
   );
 }
 

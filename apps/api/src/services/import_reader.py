@@ -24,7 +24,6 @@ from services.errors import (
     AiNotConfigured,
     AiZdrUnconfirmed,
     DomainError,
-    ImportNotReady,
     StatementUnreadable,
 )
 from services.import_types import ImportRow
@@ -115,11 +114,21 @@ class ImportReader:
         cost = await self._services.usage.record(user, job, (setup.model, setup.key_source), usage)
         item.count(usage, cost)
 
-    async def recategorize(self, item: PendingImport, user: User, note: str) -> None:
+    async def recategorize(self, item: PendingImport, note: str) -> None:
         """Guess every row's merchant and category again, with what the person said about the
-        last guesses. Only a ready import; AI errors are raised for the caller to show."""
-        if item.status != "ready":
-            raise ImportNotReady(item.status)
+        last guesses. Runs on an import the caller moved to `matching`; it ends `ready` either
+        way: with new rows, or with the old ones and a notice saying why the AI couldn't help."""
+        user = await self._repos.users.get(item.user_id)
+        if user is None or item.status != "matching":
+            return
+        try:
+            await self._guess_again(item, user, note)
+            item.notice = None
+        except DomainError as error:
+            item.notice = FAILURE_CODES.get(type(error).__name__, "unexpected")
+        item.status = "ready"
+
+    async def _guess_again(self, item: PendingImport, user: User, note: str) -> None:
         parsed = [
             ParsedRow(
                 r.index,
@@ -134,7 +143,6 @@ class ImportReader:
         setup = await self._services.ai.setup(user)
         item.model = setup.model.label
         item.rows = await self._match(item, user, parsed, setup, _Guessing(note, every=True))
-        item.notice = None
 
     async def _read_and_match(
         self, item: PendingImport, user: User, upload: StatementFile, note: str

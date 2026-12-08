@@ -211,5 +211,8 @@ def note_segments(note: str) -> list[Segment]:
     return [
         _p("\n\nThe person reviewing this statement says about the last result:\n"),
         _you(note.strip()),
-        _p("\nFollow it where it applies; everything else above still holds.\n"),
+        _p(
+            "\nApply it only to the lines it is about. Every other line keeps the merchant and "
+            "category you would give it without the note, and everything above still holds.\n"
+        ),
     ]

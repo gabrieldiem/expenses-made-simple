@@ -12,7 +12,6 @@ from db.tables.user import User
 from dependencies import (
     get_current_user,
     get_import_jobs,
-    get_import_reader,
     get_import_service,
     get_rule_service,
 )
@@ -28,7 +27,6 @@ from models.mappers import to_import, to_import_summary
 from routes.ids import parse_id, require_id
 from services.errors import ImportNotFound, PaymentMethodNotFound
 from services.import_jobs import ImportJobs
-from services.import_reader import ImportReader
 from services.import_service import AddChoices, ImportService
 from services.rule_service import RuleService
 from services.statement_files import StatementFile
@@ -125,20 +123,24 @@ async def discard(
 @router.post(
     "/{import_id}/recategorize",
     response_model=ImportResponse,
-    responses=error_responses(401, 404, 409, 422, 429, 503),
+    status_code=status.HTTP_202_ACCEPTED,
+    responses=error_responses(401, 404, 409, 422),
 )
 async def recategorize(  # pylint: disable=too-many-arguments,too-many-positional-arguments
     import_id: str,
     body: RecategorizeRequest,
+    background: BackgroundTasks,
     user: User = Depends(get_current_user),
     imports: ImportService = Depends(get_import_service),
-    reader: ImportReader = Depends(get_import_reader),
+    jobs: ImportJobs = Depends(get_import_jobs),
     rules: RuleService = Depends(get_rule_service),
 ) -> ImportResponse:
-    """Guess every row's merchant and category again, telling the AI what was off. The note is
-    used for this once; with `remember`, it's also saved as one of your rules."""
-    item = imports.get(user, require_id(import_id, ImportNotFound))
+    """Guess every row's merchant and category again, telling the AI what was off. Answers at
+    once with the import in `matching`; poll GET /imports/{id} until it's `ready` again (with a
+    `notice` if the AI couldn't help). The note is used for this once; with `remember`, it's also
+    saved as one of your rules."""
+    item = imports.start_guessing_again(user, require_id(import_id, ImportNotFound))
     if body.remember:
         await rules.add(user, body.note)
-    await reader.recategorize(item, user, body.note)
+    background.add_task(jobs.recategorize, item, body.note)
     return to_import(item)

@@ -15,6 +15,7 @@ Product or technical decisions that are still open. If one blocks work, pick the
 
 ## Later
 
+- [ ] `EXS-20` **Custom categories** (api+web, M): people want their own categories ("Cloud" for Hetzner), but the catalog is fixed (`resources/categories.json`) and the merchant model can only pick from it, so a note asking for a new category is quietly mapped to the closest one. Done looks like: create, rename and remove categories in Settings, with a color slot rule that keeps the validated palette. _Added 2026-12-08_
 - [ ] `EXS-4` **Fetch exchange rates** (api, M): rates are typed by hand. Fetch the official, MEP and card rates daily (a free source such as dolarapi.com, server side) per `rate_kind`, keeping the person's own numbers when they chose "own". _Added 2026-12-08_
 - [ ] `EXS-5` **More AI providers** (api+web, M): only Anthropic is wired. Add OpenAI and Google gateways behind `AiGateway` (see docs/internals/ai-and-imports.md → Adding a provider). _Added 2026-12-08_
 - [ ] `EXS-6` **Multi-page and multi-file imports** (api+web, M): one file per import, read in one request. Allow several files at once, and split very long PDFs into pages so a statement never hits the output limit. _Added 2026-12-08_
