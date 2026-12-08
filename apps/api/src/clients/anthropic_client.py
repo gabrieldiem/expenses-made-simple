@@ -7,6 +7,7 @@ from logging import Logger
 from typing import Any, TypeVar
 
 import anthropic
+import httpx2
 
 from services.ai_types import AiCall, Document, MerchantGuess
 from services.errors import (
@@ -62,14 +63,27 @@ def _text_of(message: Any) -> str:
 
 
 class AnthropicGateway:
-    """Implements AiGateway. One SDK client per request, since each person brings their own key."""
+    """Implements AiGateway. One SDK client per request, since each person brings their own key.
+    `transport` and `max_retries` let tests replace the network."""
 
-    def __init__(self, logger: Logger) -> None:
+    def __init__(
+        self,
+        logger: Logger,
+        transport: httpx2.AsyncBaseTransport | None = None,
+        max_retries: int = 2,
+    ) -> None:
         self._logger = logger
+        self._transport = transport
+        self._max_retries = max_retries
 
-    @staticmethod
-    def _client(call: AiCall) -> anthropic.AsyncAnthropic:
-        return anthropic.AsyncAnthropic(api_key=call.api_key, timeout=_TIMEOUT_SECONDS)
+    def _client(self, call: AiCall) -> anthropic.AsyncAnthropic:
+        http_client = httpx2.AsyncClient(transport=self._transport) if self._transport else None
+        return anthropic.AsyncAnthropic(
+            api_key=call.api_key,
+            timeout=_TIMEOUT_SECONDS,
+            max_retries=self._max_retries,
+            http_client=http_client,
+        )
 
     async def _guarded(self, request: Callable[[], Awaitable[T]]) -> T:
         """Run a request, turning the SDK's typed errors into domain errors. Most specific first."""
