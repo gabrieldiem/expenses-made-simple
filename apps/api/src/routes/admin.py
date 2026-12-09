@@ -3,11 +3,15 @@
 from fastapi import APIRouter, Depends
 
 from dependencies import get_admin_service, get_admin_user
-from models.admin import AdminCallResponse, AdminUsageResponse, SpenderResponse
-from models.ai import UsageMonthResponse
+from models.admin import (
+    AdminCallResponse,
+    AdminMonthResponse,
+    AdminUsageResponse,
+    SpenderResponse,
+)
 from models.errors import error_responses
 from models.mappers import money_text, to_totals
-from services.admin_service import AdminService, RecentCall, Spender
+from services.admin_service import AdminMonth, AdminService, RecentCall, Spender
 
 router = APIRouter(
     prefix="/admin", tags=["admin"], dependencies=[Depends(get_admin_user)], include_in_schema=False
@@ -23,6 +27,14 @@ def _spender(spender: Spender) -> SpenderResponse:
         totals=to_totals(spender.totals),
         this_month=to_totals(spender.this_month),
         last_call=spender.last_call,
+    )
+
+
+def _month(month: AdminMonth) -> AdminMonthResponse:
+    return AdminMonthResponse(
+        month=month.month,
+        totals=to_totals(month.totals),
+        by_job={job: to_totals(t) for job, t in month.by_job.items()},
     )
 
 
@@ -50,9 +62,7 @@ async def usage(admin: AdminService = Depends(get_admin_service)) -> AdminUsageR
         accounts=found.accounts,
         this_month=to_totals(found.this_month),
         all_time=to_totals(found.all_time),
-        months=[
-            UsageMonthResponse(month=m.month, totals=to_totals(m.totals)) for m in found.months
-        ],
+        months=[_month(m) for m in found.months],
         by_job={job: to_totals(t) for job, t in found.by_job.items()},
         by_model={model: to_totals(t) for model, t in found.by_model.items()},
         people=[_spender(s) for s in found.people],

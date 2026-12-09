@@ -4,7 +4,8 @@ from datetime import datetime
 
 from pydantic import BaseModel
 
-from models.ai import UsageMonthResponse, UsageTotalsResponse
+from models.ai import UsageTotalsResponse
+from models.common import Month
 
 
 class SpenderResponse(BaseModel):
@@ -18,6 +19,14 @@ class SpenderResponse(BaseModel):
     totals: UsageTotalsResponse
     this_month: UsageTotalsResponse
     last_call: datetime | None
+
+
+class AdminMonthResponse(BaseModel):
+    """One month: in all and per job."""
+
+    month: Month
+    totals: UsageTotalsResponse
+    by_job: dict[str, UsageTotalsResponse]
 
 
 class AdminCallResponse(BaseModel):
@@ -40,7 +49,7 @@ class AdminUsageResponse(BaseModel):
     accounts: int
     this_month: UsageTotalsResponse
     all_time: UsageTotalsResponse
-    months: list[UsageMonthResponse]
+    months: list[AdminMonthResponse]
     by_job: dict[str, UsageTotalsResponse]
     by_model: dict[str, UsageTotalsResponse]
     people: list[SpenderResponse]

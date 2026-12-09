@@ -59,6 +59,7 @@ async def test_the_backoffice_adds_up_spend_by_person_and_by_key(
     assert {k["id"] for k in usage["keys"]}.isdisjoint({"", "sk-ant-server-key-9876"})
     assert usage["by_job"]["reading"]["calls"] == 3 and usage["by_model"]["claude-haiku-5-5"]
     assert usage["months"][-1]["month"] == "2026-12" and len(usage["months"]) == 12
+    assert usage["months"][-1]["by_job"]["assistant"]["calls"] == 3
     latest = usage["recent"][0]
     assert (latest["email"], latest["key_hint"], len(usage["recent"])) == (
         "ana@example.com",

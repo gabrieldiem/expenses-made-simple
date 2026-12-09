@@ -11,7 +11,7 @@ from db.repositories.ai_usage_repository import AiUsageRepository
 from db.repositories.user_repository import UserRepository
 from db.tables.ai_usage import AiUsage
 from services.money import month_start, shift_month
-from services.usage_service import MonthUsage, UsageTotals
+from services.usage_service import UsageTotals
 
 
 @dataclass(slots=True)
@@ -38,6 +38,15 @@ class Spender:
 
 
 @dataclass(frozen=True, slots=True)
+class AdminMonth:
+    """One month of the history, in all and per job."""
+
+    month: date
+    totals: UsageTotals
+    by_job: dict[str, UsageTotals]
+
+
+@dataclass(frozen=True, slots=True)
 class RecentCall:
     """One call, newest first in the list."""
 
@@ -53,7 +62,7 @@ class AppUsage:
     accounts: int
     this_month: UsageTotals
     all_time: UsageTotals
-    months: list[MonthUsage]
+    months: list[AdminMonth]
     by_job: dict[str, UsageTotals]
     by_model: dict[str, UsageTotals]
     people: list[Spender]
@@ -66,7 +75,7 @@ class _Ledger:
     """Adds calls up every way at once."""
 
     this_month: date
-    by_month: dict[date, UsageTotals]
+    by_month: dict[date, AdminMonth]
     totals: UsageTotals = field(default_factory=UsageTotals)
     current: UsageTotals = field(default_factory=UsageTotals)
     by_job: dict[str, UsageTotals] = field(default_factory=dict)
@@ -81,7 +90,8 @@ class _Ledger:
         if now:
             self.current.add(row)
         if month in self.by_month:
-            self.by_month[month].add(row)
+            self.by_month[month].totals.add(row)
+            self.by_month[month].by_job.setdefault(row.job, UsageTotals()).add(row)
         self.by_job.setdefault(row.job, UsageTotals()).add(row)
         self.by_model.setdefault(row.model, UsageTotals()).add(row)
         person = Spender(str(row.user_id), email, "")
@@ -113,14 +123,14 @@ class AdminService:
         rows = await self._usage.everyone()
         this_month = month_start(self._now().astimezone(self._zone).date())
         history = [shift_month(this_month, -k) for k in range(months - 1, -1, -1)]
-        ledger = _Ledger(this_month, {m: UsageTotals() for m in history})
+        ledger = _Ledger(this_month, {m: AdminMonth(m, UsageTotals(), {}) for m in history})
         for row, email in rows:
             ledger.add(row, email, month_start(row.created_at.astimezone(self._zone).date()))
         return AppUsage(
             accounts=await self._users.count(),
             this_month=ledger.current,
             all_time=ledger.totals,
-            months=[MonthUsage(m, ledger.by_month[m]) for m in history],
+            months=list(ledger.by_month.values()),
             by_job=ledger.by_job,
             by_model=ledger.by_model,
             people=_by_cost(list(ledger.people.values())),
