@@ -76,7 +76,10 @@ async def test_two_store_ids_guessed_as_one_merchant_become_one_merchant_with_tw
     client, me, ai, db_session, mid_december
 ):
     item = await _read(client, ai)
-    assert (await client.post(f"/api/imports/{item['id']}/add", json={})).json() == {"added": 5}
+    assert (await client.post(f"/api/imports/{item['id']}/add", json={})).json() == {
+        "added": 5,
+        "already": 0,
+    }
     farmacity = (
         (await db_session.execute(select(Merchant).where(Merchant.name == "Farmacity")))
         .scalars()
@@ -116,6 +119,47 @@ async def test_a_new_store_of_a_known_merchant_joins_it_by_stem_or_by_name(
         m for m in (await client.get("/api/merchants")).json()["known"] if m["name"] == "Farmacity"
     ]
     assert len(farmacity["descriptors"]) == 4 and farmacity["purchases"] == 4
+
+
+# The same statement as a screenshot: the reading model gets a few characters wrong, and memory
+# doesn't know the misread descriptors.
+SCREENSHOT_TABLE = (
+    TABLE.replace("FARMACITY 215", "FARMACITY 2l5")
+    .replace("MERPAGO*NOLAGASTROPUB", "MERPAGO*NOLAGASTR0PUB")
+    .replace("ZZZ*MISC 0041", "ZZZ*MISC 004I")
+)
+PNG = {"data": b"\x89PNG screenshot", "media_type": "image/png", "name": "captura.png"}
+
+
+async def test_the_same_statement_from_a_screenshot_is_recognized_and_not_added_twice(
+    client, me, ai, mid_december
+):
+    first = await _read(client, ai)
+    await client.post(f"/api/imports/{first['id']}/add", json={})
+    again = await _read(client, ai, markdown=SCREENSHOT_TABLE, guesses={}, **PNG)
+    assert {r["match"] for r in again["rows"]} == {"duplicate"}
+    assert again["seen_before"] == {"kind": "content", "file_name": "", "lines": 5}
+    added = await client.post(f"/api/imports/{again['id']}/add", json={})
+    assert added.json() == {"added": 0, "already": 0}
+    listed = (await client.get("/api/transactions?month=2026-12")).json()["items"]
+    assert len(listed) == 5
+
+
+async def test_two_imports_of_one_statement_waiting_at_once_add_it_once(
+    client, me, ai, mid_december
+):
+    pdf = await _read(client, ai)
+    screenshot = await _read(client, ai, markdown=SCREENSHOT_TABLE, guesses={}, **PNG)
+    assert screenshot["seen_before"] is None  # nothing was on record yet
+    await client.post(f"/api/imports/{pdf['id']}/add", json={})
+    added = await client.post(f"/api/imports/{screenshot['id']}/add", json={})
+    assert added.json() == {"added": 0, "already": 5}
+
+
+async def test_the_same_file_twice_while_the_first_waits_says_so(client, me, ai, mid_december):
+    await _read(client, ai)
+    second = await _read(client, ai)
+    assert second["seen_before"] == {"kind": "pending", "file_name": "resumen dic.pdf", "lines": 0}
 
 
 async def test_nothing_about_a_statement_is_stored_or_logged(
@@ -212,7 +256,8 @@ async def test_an_import_is_added_once_discarded_once_and_its_purchases_stay(
 ):
     item = await _read(client, ai)
     assert (await client.post(f"/api/imports/{item['id']}/add", json={"skip": [0]})).json() == {
-        "added": 4
+        "added": 4,
+        "already": 0,
     }
     again = await client.post(f"/api/imports/{item['id']}/add", json={})
     assert again.status_code == 409
@@ -409,7 +454,10 @@ async def test_lines_left_out_stay_out_and_notes_go_with_the_purchase(client, me
     await client.patch(f"{path}/3", json={"included": False})
     await client.patch(f"{path}/0", json={"note": "Mom's medicine"})
     assert (await client.patch(f"{path}/99", json={"note": "x"})).status_code == 404
-    assert (await client.post(f"/api/imports/{item['id']}/add", json={})).json() == {"added": 4}
+    assert (await client.post(f"/api/imports/{item['id']}/add", json={})).json() == {
+        "added": 4,
+        "already": 0,
+    }
     listed = (await client.get("/api/transactions?month=2026-12")).json()["items"]
     assert {i["descriptor"]: i["note"] for i in listed}["FARMACITY 215"] == "Mom's medicine"
     assert "ZZZ*MISC 0041" not in {i["descriptor"] for i in listed}

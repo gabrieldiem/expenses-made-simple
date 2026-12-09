@@ -38,4 +38,4 @@ class AiUsageRepository:
             .join(User, User.id == AiUsage.user_id)
             .order_by(AiUsage.created_at)
         )
-        return list(result.tuples())
+        return [(row[0], row[1]) for row in result.all()]

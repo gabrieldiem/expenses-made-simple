@@ -86,7 +86,8 @@ export type Transaction = {
   source: string;
 };
 export type TransactionList = {
-  month: string;
+  /** Null when it lists every month (`month=all`). */
+  month: string | null;
   currency: string;
   total: number;
   items: Transaction[];
@@ -101,6 +102,11 @@ export type NewTransaction = {
   payment_method_id?: string;
   note?: string;
 };
+
+/** What to change on one purchase; `payment_method_id: null` removes it. */
+export type TransactionChanges = Partial<
+  Omit<NewTransaction, 'payment_method_id' | 'merchant_id' | 'merchant_name'>
+> & { payment_method_id?: string | null };
 
 export type Descriptor = { id: string; descriptor: string };
 export type Merchant = MerchantLook & {
@@ -196,9 +202,13 @@ export type StatementImport = {
   skipped: Record<string, number>;
   added_count: number;
   usage: TokenUsage;
+  /** This import may repeat another: most of its lines are on record already (content), or
+   * the same file waits in another import (pending). */
+  seen_before?: SeenBefore | null;
   created_at: string;
   finished_at: string | null;
 };
+export type SeenBefore = { kind: 'content' | 'pending'; file_name: string; lines: number };
 export type ImportSummary = {
   id: string;
   file_name: string;

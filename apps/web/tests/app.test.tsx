@@ -147,3 +147,62 @@ describe('adding an expense by hand', () => {
     expect(fetchMock.mock.calls.some(([url]) => url === '/api/transactions')).toBe(false);
   });
 });
+
+const purchase = (id: string, name: string, card: string | null) => ({
+  id,
+  occurred_on: '2026-11-03',
+  amount_minor: 1_000_000,
+  currency: 'ARS',
+  value: 1_000_000,
+  merchant: {
+    id: `m-${id}`,
+    name,
+    status: 'confirmed',
+    confidence: 100,
+    emoji: null,
+    logo_version: null,
+  },
+  descriptor: null,
+  category: 'groceries',
+  trust: 'you',
+  payment_method_id: card,
+  note: '',
+  source: 'import',
+});
+
+describe('changing many purchases at once', () => {
+  it('gives every purchase shown without a card the card picked, in every month', async () => {
+    const fetchMock = mockApi({
+      ...SIGNED_IN,
+      'GET /api/payment-methods': [200, [{ id: 'p1', name: 'Visa Galicia', kind: 'card' }]],
+      'GET /api/transactions': [
+        200,
+        {
+          month: null,
+          currency: 'ARS',
+          total: 3_000_000,
+          items: [
+            purchase('t1', 'Coto', null),
+            purchase('t2', 'Farmacity', 'p1'),
+            purchase('t3', 'YPF', null),
+          ],
+        },
+      ],
+      'PATCH /api/transactions': [200, { count: 2 }],
+    });
+    renderApp('/transactions?month=all');
+    expect(await screen.findByText(/All months/)).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText('Paid with'), 'none');
+    await userEvent.click(screen.getByLabelText('Select every purchase shown'));
+    expect(screen.getByText('2 selected')).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText('Set card…'), 'p1');
+    const call = fetchMock.mock.calls.find(
+      ([url, init]) => url === '/api/transactions' && init?.method === 'PATCH',
+    );
+    expect(JSON.parse(String(call?.[1]?.body))).toEqual({
+      ids: ['t1', 't3'],
+      payment_method_id: 'p1',
+    });
+    expect(await screen.findByText('Card set on 2 purchases')).toBeInTheDocument();
+  });
+});

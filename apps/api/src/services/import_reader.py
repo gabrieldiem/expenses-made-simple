@@ -7,7 +7,7 @@ to the PendingImport (memory) and nowhere else. Only token counts reach the data
 import asyncio
 from collections import Counter
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime
 
 from db.repositories.merchant_descriptor_repository import MerchantDescriptorRepository
@@ -34,9 +34,11 @@ from services.installments import installment_of
 from services.card_match import method_for_card
 from services.markdown_table import card_line, parse_table
 from services.merchant_matcher import Match, MerchantMatcher
-from services.pending_imports import PendingImport
+from services.duplicates import looks_imported
+from services.pending_imports import PendingImport, SeenBefore
 from services.prompt_service import PromptService
 from services.prompts import render
+from services.repeat_finder import RepeatFinder
 from services.statement_files import StatementFile, extract
 from services.tabular import Context, ParsedRow, ParsedTable
 from services.usage_service import UsageService
@@ -149,9 +151,19 @@ class ImportReader:
         item.skipped = Counter(row.reason for row in table.skipped)
         item.status = "matching"
         item.rows = await self._match(item, user, list(table.rows), setup)
+        await self._mark_repeats(item, user)
         methods = await self._repos.payment_methods.list_for(user.id)
         item.payment_method_id = method_for_card(item.card, [(str(m.id), m.name) for m in methods])
         item.status = "ready"
+
+    async def _mark_repeats(self, item: PendingImport, user: User) -> None:
+        """Lines already on record are shown as such and not added again. When most of the
+        statement is, say so for all of it: the same file again, or the same statement from
+        another file (a screenshot of the PDF)."""
+        found = await RepeatFinder(self._repos.transactions).repeated(user.id, item.rows)
+        item.rows = [replace(r, match="duplicate") if r.index in found else r for r in item.rows]
+        if item.seen is None and looks_imported(len(item.rows), len(found)):
+            item.seen = SeenBefore("content", lines=len(found))
 
     async def _setup_for_guesses(
         self, item: PendingImport, user: User, setup: AiSetup | None
@@ -201,38 +213,10 @@ class ImportReader:
                 named = matcher.by_name(guess.merchant)
                 found = Match(named, None, "name") if named is not None else None
             if found is not None:
-                rows.append(await self._known_row(user, index, row, found, _usable(guess, ids)))
+                rows.append(_known_row(index, row, found, _usable(guess, ids)))
             else:
                 rows.append(_guessed_row(index, row, guess, ids))
         return rows
-
-    async def _known_row(
-        self, user: User, index: int, row: ParsedRow, found: Match, guess: MerchantGuess | None
-    ) -> ImportRow:
-        """A row whose merchant memory knows. `guess`: the AI's word on this very line, only
-        when it's good enough to use."""
-        merchant: Merchant = found.merchant
-        duplicate = await self._repos.transactions.exists(
-            user.id, merchant.id, row.occurred_on, row.amount_minor, row.currency
-        )
-        number, count = _installment(row)
-        return ImportRow(
-            index=index,
-            occurred_on=row.occurred_on.isoformat(),
-            descriptor=row.descriptor,
-            currency=row.currency,
-            amount_minor=row.amount_minor,
-            match="duplicate" if duplicate else found.how,
-            merchant_id=str(merchant.id),
-            descriptor_id=str(found.descriptor.id) if found.descriptor else None,
-            name=merchant.name,
-            category=_line_category(found, guess),
-            confidence=merchant.confidence,
-            reason=guess.reason.strip()[:400] if guess else merchant.reason,
-            kind=row.kind,
-            installment_number=number,
-            installment_count=count,
-        )
 
     async def _guess(
         self,
@@ -281,6 +265,30 @@ def _installment(row: ParsedRow) -> tuple[int | None, int | None]:
         return None, None
     found = installment_of(row.descriptor)
     return (found.number, found.count) if found else (None, None)
+
+
+def _known_row(index: int, row: ParsedRow, found: Match, guess: MerchantGuess | None) -> ImportRow:
+    """A row whose merchant memory knows. `guess`: the AI's word on this very line, only
+    when it's good enough to use."""
+    merchant: Merchant = found.merchant
+    number, count = _installment(row)
+    return ImportRow(
+        index=index,
+        occurred_on=row.occurred_on.isoformat(),
+        descriptor=row.descriptor,
+        currency=row.currency,
+        amount_minor=row.amount_minor,
+        match=found.how,
+        merchant_id=str(merchant.id),
+        descriptor_id=str(found.descriptor.id) if found.descriptor else None,
+        name=merchant.name,
+        category=_line_category(found, guess),
+        confidence=merchant.confidence,
+        reason=guess.reason.strip()[:400] if guess else merchant.reason,
+        kind=row.kind,
+        installment_number=number,
+        installment_count=count,
+    )
 
 
 def _guessed_row(

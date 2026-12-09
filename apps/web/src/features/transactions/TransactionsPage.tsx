@@ -1,10 +1,18 @@
-import { Search, Trash2 } from 'lucide-react';
+import { Pencil, Search, Trash2, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
-import { useChangeTransaction, useDeleteTransaction, useTransactions } from '../../api/hooks';
-import type { Transaction, TransactionList } from '../../api/types';
+import {
+  useChangeTransaction,
+  useChangeTransactions,
+  useDeleteTransaction,
+  useDeleteTransactions,
+  usePaymentMethods,
+  useTransactions,
+} from '../../api/hooks';
+import type { PaymentMethod, Transaction, TransactionList } from '../../api/types';
 import { Avatar, TrustBadge } from '../../components/Bits';
+import { Button } from '../../components/Button';
 import { categoryColor, categoryLabel, categoryOrder } from '../../components/categoryColor';
 import { cx } from '../../components/cx';
 import { QueryState } from '../../components/QueryState';
@@ -13,7 +21,11 @@ import ui from '../../components/ui.module.css';
 import { useI18n } from '../../i18n/context';
 import { formatDay, formatMoney, monthName } from '../../i18n/format';
 import { usePeriod } from '../period';
+import { EditPurchaseSheet } from './EditPurchaseSheet';
 import styles from './Transactions.module.css';
+
+const ANY = 'any';
+const NO_CARD = 'none';
 
 export function TransactionsPage() {
   const { month, currency } = usePeriod();
@@ -25,39 +37,70 @@ export function TransactionsPage() {
   );
 }
 
-function TransactionsView({ data }: { data: TransactionList }) {
-  const { t, lang, numbers } = useI18n();
+function useFilters(data: TransactionList) {
   const [params, setParams] = useSearchParams();
   const [text, setText] = useState('');
   const category = params.get('category') ?? 'all';
-
-  const counts = useMemo(() => {
-    const out: Record<string, number> = {};
-    for (const item of data.items) out[item.category] = (out[item.category] ?? 0) + 1;
-    return out;
-  }, [data.items]);
+  const card = params.get('card') ?? ANY;
   const query = text.trim().toLowerCase();
   const rows = data.items.filter(
     (item) =>
       (category === 'all' || item.category === category) &&
+      (card === ANY || (item.payment_method_id ?? NO_CARD) === card) &&
       (!query ||
         [item.merchant.name, item.descriptor ?? '', item.note]
           .join(' ')
           .toLowerCase()
           .includes(query)),
   );
-  const total = rows.reduce((sum, item) => sum + (item.value ?? 0), 0);
-  const chips = ['all', ...categoryOrder(), 'unsorted'].filter(
-    (id) => id === 'all' || counts[id] || id === category,
-  );
-
-  const pick = (id: string) =>
+  const set = (key: string, value: string, none: string) =>
     setParams((previous) => {
       const next = new URLSearchParams(previous);
-      if (id === 'all') next.delete('category');
-      else next.set('category', id);
+      if (value === none) next.delete(key);
+      else next.set(key, value);
       return next;
     });
+  return {
+    rows,
+    text,
+    setText,
+    category,
+    pickCategory: (id: string) => set('category', id, 'all'),
+    card,
+    pickCard: (id: string) => set('card', id, ANY),
+  };
+}
+
+function TransactionsView({ data }: { data: TransactionList }) {
+  const { t, lang, numbers } = useI18n();
+  const methods = usePaymentMethods().data ?? [];
+  const filters = useFilters(data);
+  const { rows } = filters;
+  const [chosen, setChosen] = useState<Set<string>>(new Set());
+  const [editing, setEditing] = useState<Transaction | null>(null);
+  // Only what's on screen can be chosen: a filter that hides a row also lets go of it.
+  const selected = rows.filter((r) => chosen.has(r.id)).map((r) => r.id);
+  const everyone = rows.length > 0 && selected.length === rows.length;
+
+  const counts = useMemo(() => {
+    const out: Record<string, number> = {};
+    for (const item of data.items) out[item.category] = (out[item.category] ?? 0) + 1;
+    return out;
+  }, [data.items]);
+  const total = rows.reduce((sum, item) => sum + (item.value ?? 0), 0);
+  const chips = ['all', ...categoryOrder(), 'unsorted'].filter(
+    (id) => id === 'all' || counts[id] || id === filters.category,
+  );
+  const toggle = (id: string) =>
+    setChosen((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const period = data.month
+    ? `${monthName(data.month, lang)} ${data.month.slice(0, 4)}`
+    : t('tx_all_months');
 
   return (
     <>
@@ -65,21 +108,35 @@ function TransactionsView({ data }: { data: TransactionList }) {
         <label className={styles.search}>
           <Search aria-hidden="true" />
           <input
-            value={text}
-            onChange={(event) => setText(event.target.value)}
+            value={filters.text}
+            onChange={(event) => filters.setText(event.target.value)}
             placeholder={t('tx_search')}
             aria-label={t('tx_search')}
           />
         </label>
+        <select
+          className={cx(ui.input, styles.cardFilter)}
+          aria-label={t('tx_card_filter')}
+          value={filters.card}
+          onChange={(event) => filters.pickCard(event.target.value)}
+        >
+          <option value={ANY}>{t('tx_card_any')}</option>
+          <option value={NO_CARD}>{t('tx_card_none')}</option>
+          {methods.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.name}
+            </option>
+          ))}
+        </select>
         <div className={ui.chips} role="radiogroup" aria-label={t('tx_head_category')}>
           {chips.map((id) => (
             <button
               key={id}
               type="button"
               role="radio"
-              aria-checked={id === category}
-              className={cx(ui.chip, id === category && ui.chipOn)}
-              onClick={() => pick(id)}
+              aria-checked={id === filters.category}
+              className={cx(ui.chip, id === filters.category && ui.chipOn)}
+              onClick={() => filters.pickCategory(id)}
             >
               {id !== 'all' && (
                 <i
@@ -97,11 +154,23 @@ function TransactionsView({ data }: { data: TransactionList }) {
         {t('tx_count', {
           count: rows.length,
           total: formatMoney(total, data.currency, numbers),
-          month: `${monthName(data.month, lang)} ${data.month.slice(0, 4)}`,
+          month: period,
         })}
       </p>
       <div className={cx(ui.card, styles.table)} role="table" aria-label={t('nav_transactions')}>
         <div className={styles.head} role="row">
+          <span role="columnheader">
+            <input
+              type="checkbox"
+              className={styles.check}
+              aria-label={t('tx_select_all')}
+              checked={everyone}
+              ref={(box) => {
+                if (box) box.indeterminate = selected.length > 0 && !everyone;
+              }}
+              onChange={() => setChosen(everyone ? new Set() : new Set(rows.map((r) => r.id)))}
+            />
+          </span>
           <span role="columnheader">{t('tx_head_date')}</span>
           <span role="columnheader">{t('tx_head_merchant')}</span>
           <span role="columnheader">{t('tx_head_category')}</span>
@@ -115,15 +184,126 @@ function TransactionsView({ data }: { data: TransactionList }) {
           <p className={ui.empty}>{t('tx_empty')}</p>
         ) : (
           rows.map((item, i) => (
-            <Row key={item.id} item={item} index={i} currency={data.currency} />
+            <Row
+              key={item.id}
+              item={item}
+              index={i}
+              currency={data.currency}
+              withYear={data.month === null}
+              selected={chosen.has(item.id)}
+              onToggle={() => toggle(item.id)}
+              onEdit={() => setEditing(item)}
+            />
           ))
         )}
       </div>
+      {selected.length > 0 && (
+        <BulkBar ids={selected} methods={methods} onDone={() => setChosen(new Set())} />
+      )}
+      {editing && <EditPurchaseSheet item={editing} onClose={() => setEditing(null)} />}
     </>
   );
 }
 
-function Row({ item, index, currency }: { item: Transaction; index: number; currency: string }) {
+/** What to do with every chosen purchase at once: what paid, the category, or delete them. */
+function BulkBar({
+  ids,
+  methods,
+  onDone,
+}: {
+  ids: string[];
+  methods: PaymentMethod[];
+  onDone: () => void;
+}) {
+  const { t } = useI18n();
+  const toast = useToast();
+  const change = useChangeTransactions();
+  const remove = useDeleteTransactions();
+  const busy = change.isPending || remove.isPending;
+  const done = (message: string) => {
+    toast(message);
+    onDone();
+  };
+  const setCard = (value: string) =>
+    change.mutate(
+      { ids, payment_method_id: value === NO_CARD ? null : value },
+      {
+        onSuccess: ({ count }) =>
+          done(t(value === NO_CARD ? 'tx_bulk_card_cleared' : 'tx_bulk_card_done', { count })),
+      },
+    );
+  const setCategory = (value: string) =>
+    change.mutate(
+      { ids, category: value },
+      { onSuccess: ({ count }) => done(t('tx_bulk_category_done', { count })) },
+    );
+  const deleteAll = () => {
+    if (!window.confirm(t('tx_bulk_delete_confirm', { count: ids.length }))) return;
+    remove.mutate(ids, { onSuccess: ({ count }) => done(t('tx_bulk_deleted', { count })) });
+  };
+
+  return (
+    <div className={styles.bulk} role="region" aria-label={t('tx_selected', { count: ids.length })}>
+      <b className={styles.bulkCount}>{t('tx_selected', { count: ids.length })}</b>
+      <select
+        className={ui.input}
+        aria-label={t('tx_bulk_card')}
+        value=""
+        disabled={busy}
+        onChange={(event) => setCard(event.target.value)}
+      >
+        <option value="" disabled>
+          {t('tx_bulk_card')}
+        </option>
+        {methods.map((m) => (
+          <option key={m.id} value={m.id}>
+            {m.name}
+          </option>
+        ))}
+        <option value={NO_CARD}>{t('pm_none')}</option>
+      </select>
+      <select
+        className={ui.input}
+        aria-label={t('tx_bulk_category')}
+        value=""
+        disabled={busy}
+        onChange={(event) => setCategory(event.target.value)}
+      >
+        <option value="" disabled>
+          {t('tx_bulk_category')}
+        </option>
+        {categoryOrder().map((id) => (
+          <option key={id} value={id}>
+            {categoryLabel(id, t)}
+          </option>
+        ))}
+      </select>
+      <Button icon={Trash2} size="small" disabled={busy} onClick={deleteAll}>
+        {t('tx_bulk_delete')}
+      </Button>
+      <button
+        type="button"
+        className={styles.iconButton}
+        aria-label={t('tx_bulk_clear')}
+        onClick={onDone}
+      >
+        <X aria-hidden="true" />
+      </button>
+    </div>
+  );
+}
+
+type RowProps = {
+  item: Transaction;
+  index: number;
+  currency: string;
+  withYear: boolean;
+  selected: boolean;
+  onToggle: () => void;
+  onEdit: () => void;
+};
+
+function Row({ item, index, currency, withYear, selected, onToggle, onEdit }: RowProps) {
   const { t, lang, numbers } = useI18n();
   const toast = useToast();
   const change = useChangeTransaction();
@@ -131,9 +311,23 @@ function Row({ item, index, currency }: { item: Transaction; index: number; curr
   const amount = formatMoney(item.amount_minor, item.currency, numbers);
   const sub = item.descriptor ?? item.note;
   return (
-    <div className={styles.row} role="row" style={{ ['--i' as string]: index }}>
+    <div
+      className={cx(styles.row, selected && styles.rowOn)}
+      role="row"
+      style={{ ['--i' as string]: index }}
+    >
+      <span role="cell">
+        <input
+          type="checkbox"
+          className={styles.check}
+          aria-label={t('tx_select', { name: item.merchant.name, amount })}
+          checked={selected}
+          onChange={onToggle}
+        />
+      </span>
       <span className={styles.date} role="cell">
         {formatDay(item.occurred_on, lang)}
+        {withYear && <small>{item.occurred_on.slice(0, 4)}</small>}
       </span>
       <span className={styles.who} role="cell">
         <Avatar
@@ -180,10 +374,18 @@ function Row({ item, index, currency }: { item: Transaction; index: number; curr
           <small>≈ {formatMoney(item.value, currency, numbers)}</small>
         )}
       </span>
-      <span role="cell">
+      <span className={styles.rowActions} role="cell">
         <button
           type="button"
           className={styles.iconButton}
+          aria-label={t('tx_edit', { name: item.merchant.name })}
+          onClick={onEdit}
+        >
+          <Pencil aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          className={cx(styles.iconButton, styles.deleteButton)}
           aria-label={t('tx_delete')}
           onClick={() => {
             if (window.confirm(t('tx_delete_confirm', { amount, name: item.merchant.name }))) {

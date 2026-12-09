@@ -3,7 +3,7 @@
 import uuid
 from datetime import date
 
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from db.tables.merchant import Merchant
@@ -62,28 +62,6 @@ class TransactionRepository:
         found = await self._session.get(Transaction, transaction_id)
         return found if found is not None and found.user_id == user_id else None
 
-    async def exists(
-        self,
-        user_id: uuid.UUID,
-        merchant_id: uuid.UUID,
-        day: date,
-        amount_minor: int,
-        currency: str,
-    ) -> bool:
-        """Whether this exact purchase is already recorded (an import read twice)."""
-        result = await self._session.execute(
-            select(Transaction.id)
-            .where(
-                Transaction.user_id == user_id,
-                Transaction.merchant_id == merchant_id,
-                Transaction.occurred_on == day,
-                Transaction.amount_minor == amount_minor,
-                Transaction.currency == currency,
-            )
-            .limit(1)
-        )
-        return result.first() is not None
-
     async def add(self, transaction: Transaction) -> Transaction:
         """Insert and flush."""
         self._session.add(transaction)
@@ -94,6 +72,28 @@ class TransactionRepository:
         """Flush changes."""
         await self._session.flush()
         return transaction
+
+    async def many(
+        self, user_id: uuid.UUID, ids: list[uuid.UUID]
+    ) -> list[tuple[Transaction, Merchant]]:
+        """Theirs among these ids, each with its merchant. Someone else's are left out."""
+        result = await self._session.execute(
+            select(Transaction, Merchant)
+            .join(Merchant, Merchant.id == Transaction.merchant_id)
+            .where(Transaction.user_id == user_id, Transaction.id.in_(ids))
+        )
+        return [(row[0], row[1]) for row in result.all()]
+
+    async def flush(self) -> None:
+        """Write pending changes to loaded purchases."""
+        await self._session.flush()
+
+    async def delete_many(self, user_id: uuid.UUID, ids: list[uuid.UUID]) -> int:
+        """Remove theirs among these ids; how many went."""
+        result = await self._session.execute(
+            delete(Transaction).where(Transaction.user_id == user_id, Transaction.id.in_(ids))
+        )
+        return int(result.rowcount)  # type: ignore[attr-defined]
 
     async def delete(self, transaction: Transaction) -> None:
         """Remove it."""

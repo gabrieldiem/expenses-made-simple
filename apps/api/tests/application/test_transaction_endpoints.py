@@ -100,3 +100,42 @@ async def test_someone_elses_purchase_is_not_found(client, other_client, me, mid
         assert response.status_code == 404
     assert (await other_client.get("/api/transactions?month=2026-12")).json()["items"] == []
     assert (await client.delete(f"/api/transactions/{mine['id']}")).status_code == 204
+
+
+async def test_many_purchases_across_months_get_a_card_at_once(client, me, mid_december):
+    card = (await client.post("/api/payment-methods", json={"name": "Visa Galicia"})).json()
+    ids = [
+        (await add_purchase(client, occurred_on=day))["id"]
+        for day in ("2026-10-03", "2026-11-20", "2026-12-10")
+    ]
+    every = (await client.get("/api/transactions?month=all")).json()
+    assert every["month"] is None and {i["id"] for i in every["items"]} == set(ids)
+    changed = await client.patch(
+        "/api/transactions", json={"ids": ids, "payment_method_id": card["id"]}
+    )
+    assert changed.json() == {"count": 3}
+    every = (await client.get("/api/transactions?month=all")).json()["items"]
+    assert {i["payment_method_id"] for i in every} == {card["id"]}
+    await client.patch(
+        "/api/transactions", json={"ids": ids[:1], "category": "dining", "payment_method_id": None}
+    )
+    october = (await client.get("/api/transactions?month=2026-10")).json()["items"][0]
+    assert (october["category"], october["payment_method_id"]) == ("dining", None)
+
+
+async def test_many_purchases_go_at_once_but_only_all_of_them_and_only_yours(
+    client, other_client, me, mid_december
+):
+    mine = [(await add_purchase(client))["id"] for _ in range(2)]
+    await sign_in(other_client, "other@example.com")
+    theirs = (await add_purchase(other_client))["id"]
+    refused = await client.post("/api/transactions/delete", json={"ids": [*mine, theirs]})
+    assert (refused.status_code, refused.json()["detail"]["code"]) == (404, "transaction_not_found")
+    blocked = await client.patch("/api/transactions", json={"ids": [theirs], "category": "dining"})
+    assert blocked.status_code == 404
+    assert len((await client.get("/api/transactions")).json()["items"]) == 2
+    gone = await client.post("/api/transactions/delete", json={"ids": mine})
+    assert gone.json() == {"count": 2}
+    assert (await client.get("/api/transactions")).json()["items"] == []
+    nothing = await client.patch("/api/transactions", json={"ids": mine})
+    assert nothing.status_code == 422

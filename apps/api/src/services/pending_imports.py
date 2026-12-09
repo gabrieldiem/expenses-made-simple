@@ -25,6 +25,17 @@ from services.inference import Inference
 READING = ("reading", "matching")
 
 
+@dataclass(frozen=True, slots=True)
+class SeenBefore:
+    """Why this import may repeat one already made. `kind`: content (`lines` of its lines are on
+    record already: the same statement, from this file or another) or pending (the same file,
+    as `file_name`, is waiting in another import)."""
+
+    kind: str
+    file_name: str = ""
+    lines: int = 0
+
+
 @dataclass(slots=True)
 class PendingImport:
     # pylint: disable=too-many-instance-attributes
@@ -57,6 +68,10 @@ class PendingImport:
     cost_usd: Decimal = Decimal(0)
     # Every AI call made for it, for the nerd view.
     inferences: list[Inference] = field(default_factory=list)
+    # SHA-256 of the uploaded file, to recognize it while both wait; like the rest of the
+    # import, it's only in memory.
+    file_sha256: str = ""
+    seen: SeenBefore | None = None
 
     def count(self, usage: Usage, cost: Decimal) -> None:
         """Add one AI call's tokens and cost."""

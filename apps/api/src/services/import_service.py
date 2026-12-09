@@ -1,6 +1,7 @@
 """Statement imports: start one, look at what was read, add it to spending or discard it.
 Imports live in memory (pending_imports.py); adding writes the purchases, and nothing else."""
 
+import hashlib
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
@@ -28,7 +29,8 @@ from services.import_reader import UNKNOWN_BELOW
 from services.import_types import ImportRow
 from services.merchant_matcher import name_key
 from services.payment_method_service import PaymentMethodService
-from services.pending_imports import PendingImport, PendingImports
+from services.pending_imports import PendingImport, PendingImports, SeenBefore
+from services.repeat_finder import RepeatFinder
 from services.spending import GUESSED, UNKNOWN
 from services.statement_files import StatementFile, kind_of
 
@@ -41,6 +43,14 @@ class AddChoices:
     skip: frozenset[int] = frozenset()
     payment_method_id: uuid.UUID | None = None
     categories: dict[int, str] = field(default_factory=dict)
+
+
+@dataclass(frozen=True, slots=True)
+class AddResult:
+    """How many purchases an import added, and how many of its lines were on record already."""
+
+    added: int
+    already: int
 
 
 @dataclass(slots=True)
@@ -58,7 +68,9 @@ class ImportService:
         self,
         store: PendingImports,
         repositories: tuple[
-            MerchantRepository, MerchantDescriptorRepository, TransactionRepository
+            MerchantRepository,
+            MerchantDescriptorRepository,
+            TransactionRepository,
         ],
         services: tuple[PaymentMethodService, CategoryService],
         limits: tuple[int, Callable[[], datetime]],
@@ -76,7 +88,13 @@ class ImportService:
             raise FileTooLarge(str(len(upload.data)))
         kind_of(upload)
         name = (upload.file_name.strip() or "statement")[:200]
-        return self._store.start(user.id, name, upload.media_type, len(upload.data))
+        sha256 = hashlib.sha256(upload.data).hexdigest()
+        waiting = [i for i in self._store.list(user.id) if i.file_sha256 == sha256]
+        item = self._store.start(user.id, name, upload.media_type, len(upload.data))
+        item.file_sha256 = sha256
+        if any(i.status not in ("added", "failed") for i in waiting):
+            item.seen = SeenBefore("pending", file_name=waiting[0].file_name)
+        return item
 
     def get(self, user: User, import_id: uuid.UUID) -> PendingImport:
         """One of theirs."""
@@ -112,8 +130,10 @@ class ImportService:
         if not self._store.discard(user.id, import_id):
             raise ImportNotFound(str(import_id))
 
-    async def add(self, user: User, import_id: uuid.UUID, choices: AddChoices) -> int:
-        """Turn a ready import into purchases, learning new descriptors. Returns how many."""
+    async def add(self, user: User, import_id: uuid.UUID, choices: AddChoices) -> AddResult:
+        """Turn a ready import into purchases, learning new descriptors. Lines that are on
+        record by now (another import of the same statement was added meanwhile) are left out
+        and counted."""
         item = self.get(user, import_id)
         if item.status != "ready":
             raise ImportNotReady(item.status)
@@ -121,34 +141,37 @@ class ImportService:
         method_id = await self._payment_methods.check(user, chosen)
         ids = await self._categories.ids(user)
         picked = {index: _checked(c, ids) for index, c in choices.categories.items()}
+        wanted = [r for r in item.rows if _wanted(r, choices)]
+        already = await RepeatFinder(self._transactions).repeated(user.id, wanted)
         existing = {d.descriptor_key: d for d in await self._descriptors.list_for(user.id)}
         learned = _Learned(by_key=existing, by_name={})
-        added = 0
-        for row in item.rows:
-            if row.index in choices.skip or not row.included or row.match == "duplicate":
-                continue
+        fresh = [r for r in wanted if r.index not in already]
+        for row in fresh:
             category = picked.get(row.index, row.category)
-            row = replace(row, category=category)
-            descriptor, merchant = await self._descriptor_for(user, row, learned)
-            await self._learn_category(descriptor, merchant, category)
-            await self._transactions.add(
-                Transaction(
-                    user_id=user.id,
-                    merchant_id=descriptor.merchant_id,
-                    descriptor_id=descriptor.id,
-                    occurred_on=date.fromisoformat(row.occurred_on),
-                    amount_minor=row.amount_minor,
-                    currency=row.currency,
-                    payment_method_id=method_id,
-                    category=_own_category(category, merchant),
-                    note=row.note,
-                    source="import",
-                )
-            )
-            added += 1
-        item.status, item.added_count, item.finished_at = "added", added, self._now()
+            await self._add_row(user, replace(row, category=category), learned, method_id)
+        item.status, item.added_count, item.finished_at = "added", len(fresh), self._now()
         item.forget_content()
-        return added
+        return AddResult(added=len(fresh), already=len(already))
+
+    async def _add_row(
+        self, user: User, row: ImportRow, learned: _Learned, method_id: uuid.UUID | None
+    ) -> None:
+        descriptor, merchant = await self._descriptor_for(user, row, learned)
+        await self._learn_category(descriptor, merchant, row.category)
+        await self._transactions.add(
+            Transaction(
+                user_id=user.id,
+                merchant_id=descriptor.merchant_id,
+                descriptor_id=descriptor.id,
+                occurred_on=date.fromisoformat(row.occurred_on),
+                amount_minor=row.amount_minor,
+                currency=row.currency,
+                payment_method_id=method_id,
+                category=_own_category(row.category, merchant),
+                note=row.note,
+                source="import",
+            )
+        )
 
     async def _learn_category(
         self, descriptor: MerchantDescriptor, merchant: Merchant, category: str
@@ -206,6 +229,10 @@ class ImportService:
         if not unknown:
             learned.by_name[name] = merchant
         return merchant
+
+
+def _wanted(row: ImportRow, choices: AddChoices) -> bool:
+    return row.index not in choices.skip and row.included and row.match != "duplicate"
 
 
 def _id_or_none(value: str | None) -> uuid.UUID | None:

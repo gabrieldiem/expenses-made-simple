@@ -69,10 +69,20 @@ class PurchaseChanges:
 
 
 @dataclass(frozen=True, slots=True)
-class MonthQuery:
-    """Which purchases to list, and in which currency to show their value."""
+class BulkChanges:
+    """What to set on many purchases at once; None leaves it as each one has it."""
 
-    month: date
+    category: str | None = None
+    payment_method_id: uuid.UUID | None = None
+    clear_payment_method: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class MonthQuery:
+    """Which purchases to list (`month` None: every month), and in which currency to show their
+    value."""
+
+    month: date | None
     currency: str
     category: str | None = None
     text: str = ""
@@ -113,15 +123,14 @@ class TransactionService:
         )
 
     async def month(self, user: User, query: MonthQuery, ask_below: int) -> list[TransactionView]:
-        """One month's purchases, newest first, filtered by category and text."""
-        end = shift_month(query.month, 1) - timedelta(days=1)
+        """One month's purchases (or every one), newest first, filtered by category and text."""
+        start = query.month or date.min
+        end = shift_month(query.month, 1) - timedelta(days=1) if query.month else date.max
         rates = await self._rates.table_for(user.id)
         text = query.text.strip().lower()
         views = [
             self._view(t, m, query.currency, rates, ask_below, d)
-            for t, m, d in await self._transactions.between_with_descriptors(
-                user.id, query.month, end
-            )
+            for t, m, d in await self._transactions.between_with_descriptors(user.id, start, end)
         ]
         return [
             v
@@ -229,6 +238,39 @@ class TransactionService:
             category = changes.category
             same = category == merchant.category and merchant.status == CONFIRMED
             transaction.category = None if same else category
+
+    async def change_many(
+        self, user: User, transaction_ids: list[uuid.UUID], changes: BulkChanges
+    ) -> int:
+        """Set a category or a payment method on many purchases at once, each as change() would.
+        All of them must be theirs, else TransactionNotFound and nothing changes."""
+        found = await self._mine(user, transaction_ids)
+        if changes.category is not None:
+            await self._categories.check(user, changes.category)
+        paying = changes.payment_method_id is not None or changes.clear_payment_method
+        method = await self._payment_methods.check(user, changes.payment_method_id)
+        for transaction, merchant in found:
+            self._apply(transaction, merchant, PurchaseChanges(category=changes.category))
+            if paying:
+                transaction.payment_method_id = method
+        await self._transactions.flush()
+        return len(found)
+
+    async def remove_many(self, user: User, transaction_ids: list[uuid.UUID]) -> int:
+        """Delete many purchases at once. All of them must be theirs, else TransactionNotFound
+        and nothing goes."""
+        found = await self._mine(user, transaction_ids)
+        return await self._transactions.delete_many(user.id, [t.id for t, _ in found])
+
+    async def _mine(
+        self, user: User, transaction_ids: list[uuid.UUID]
+    ) -> list[tuple[Transaction, Merchant]]:
+        unique = list(dict.fromkeys(transaction_ids))
+        found = await self._transactions.many(user.id, unique)
+        if len(found) != len(unique):
+            missing = set(unique) - {t.id for t, _ in found}
+            raise TransactionNotFound(str(next(iter(missing))))
+        return found
 
     async def remove(self, user: User, transaction_id: uuid.UUID) -> None:
         """Delete one purchase."""

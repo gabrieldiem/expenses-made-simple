@@ -17,6 +17,7 @@ from models.imports import (
     InstallmentResponse,
     ProposalResponse,
     QuestionResponse,
+    SeenBeforeResponse,
     TurnResponse,
 )
 from models.me import MeResponse
@@ -143,6 +144,17 @@ def _installment(row: ImportRow) -> InstallmentResponse | None:
     )
 
 
+def _seen(item: PendingImport) -> SeenBeforeResponse | None:
+    seen = item.seen
+    if seen is None:
+        return None
+    return SeenBeforeResponse(
+        kind=seen.kind,  # type: ignore[arg-type]
+        file_name=seen.file_name,
+        lines=seen.lines,
+    )
+
+
 def to_import(item: PendingImport) -> ImportResponse:
     """An import with its rows."""
     return ImportResponse(
@@ -159,6 +171,7 @@ def to_import(item: PendingImport) -> ImportResponse:
         card=item.card,
         payment_method_id=item.payment_method_id,
         assistant=_assistant(item),
+        seen_before=_seen(item),
         rows=[
             ImportRowResponse(
                 index=r.index,
