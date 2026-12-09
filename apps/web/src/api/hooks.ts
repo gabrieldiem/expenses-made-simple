@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tansta
 
 import { ApiError, apiRequest } from './client';
 import type {
+  TransactionChanges,
   AiChoices,
   AiSettings,
   AiUsage,
@@ -206,8 +207,27 @@ export function useAddTransaction() {
 export function useChangeTransaction() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, ...body }: { id: string } & Partial<NewTransaction>) =>
+    mutationFn: ({ id, ...body }: { id: string } & TransactionChanges) =>
       apiRequest<Transaction>(`/transactions/${id}`, { method: 'PATCH', body }),
+    onSuccess: () => invalidateSpending(client),
+  });
+}
+
+/** Set a category, a payment method (null removes it) or both on many purchases at once. */
+export function useChangeTransactions() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { ids: string[]; category?: string; payment_method_id?: string | null }) =>
+      apiRequest<{ count: number }>('/transactions', { method: 'PATCH', body }),
+    onSuccess: () => invalidateSpending(client),
+  });
+}
+
+export function useDeleteTransactions() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (ids: string[]) =>
+      apiRequest<{ count: number }>('/transactions/delete', { method: 'POST', body: { ids } }),
     onSuccess: () => invalidateSpending(client),
   });
 }

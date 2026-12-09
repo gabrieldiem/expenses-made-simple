@@ -51,7 +51,8 @@ export function AppShell() {
   const [staged, setStaged] = useState<File | null>(null);
   const { mutate: upload } = useUploadStatement();
   const { month, currency, setMonth, setCurrency } = usePeriod();
-  const overview = useOverview(month, currency).data;
+  // "All months" is the Transactions page's own; the overview stays on one month.
+  const overview = useOverview(month === 'all' ? null : month, currency).data;
   const review = useMemory().data?.review.length ?? 0;
 
   // Idempotent: category colors and names follow their own list (or the catalog until it
@@ -118,12 +119,17 @@ export function AppShell() {
               <div className={styles.pickers}>
                 <Segmented
                   label={t('month_picker')}
-                  value={overview.month}
+                  value={month === 'all' && page === 'transactions' ? 'all' : overview.month}
                   onChange={(value) => setMonth(value === overview.months.at(-1) ? null : value)}
-                  options={overview.months.map((m) => ({
-                    value: m,
-                    label: monthName(m, lang, 'short'),
-                  }))}
+                  options={[
+                    ...overview.months.map((m) => ({
+                      value: m,
+                      label: monthName(m, lang, 'short'),
+                    })),
+                    ...(page === 'transactions'
+                      ? [{ value: 'all', label: t('tx_all_months_short') }]
+                      : []),
+                  ]}
                 />
                 <Segmented
                   label={t('currency_picker')}

@@ -84,7 +84,8 @@ export type Transaction = {
   source: string;
 };
 export type TransactionList = {
-  month: string;
+  /** Null when it lists every month (`month=all`). */
+  month: string | null;
   currency: string;
   total: number;
   items: Transaction[];
@@ -99,6 +100,11 @@ export type NewTransaction = {
   payment_method_id?: string;
   note?: string;
 };
+
+/** What to change on one purchase; `payment_method_id: null` removes it. */
+export type TransactionChanges = Partial<
+  Omit<NewTransaction, 'payment_method_id' | 'merchant_id' | 'merchant_name'>
+> & { payment_method_id?: string | null };
 
 export type Descriptor = { id: string; descriptor: string };
 export type Merchant = MerchantLook & {
