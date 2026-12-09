@@ -18,7 +18,6 @@ Product or technical decisions that are still open. If one blocks work, pick the
 - [ ] `EXPENSESMA-5` **Fetch exchange rates** (api, M): rates are typed by hand. Fetch the official, MEP and card rates daily (a free source such as dolarapi.com, server side) per `rate_kind`, keeping the person's own numbers when they chose "own". _Added 2026-12-08_
 - [ ] `EXPENSESMA-6` **More AI providers** (api+web, M): Anthropic, Amazon Bedrock (Claude Haiku 5.5, Kimi K2.5) and Google Cloud are wired behind `AiGateway`. OpenAI's and Google's own APIs aren't: their data retention terms need an agreement first (see docs/internals/ai-and-imports.md → Adding a provider). _Added 2026-12-08_
 - [ ] `EXPENSESMA-7` **Multi-page and multi-file imports** (api+web, M): one file per import, read in one request. Allow several files at once, and split very long PDFs into pages so a statement never hits the output limit. _Added 2026-12-08_
-- [ ] `EXPENSESMA-8` **Edit a purchase fully** (web, S): the list changes the category and deletes; amount, date, note and payment method can only be changed through the API. Add an edit sheet. _Added 2026-12-08_
 - [ ] `EXPENSESMA-9` **Undo a delete** (web, S): deleting a purchase asks with a browser confirm. Replace it with a toast that offers Undo. _Added 2026-12-08_
 - [ ] `EXPENSESMA-10` **Plurals in copy** (web, S): strings like "1 purchases" read wrong. Add plural forms to the catalogs (Intl.PluralRules) for the count strings. _Added 2026-12-08_
 - [ ] `EXPENSESMA-12` **Budgets** (product, M): a monthly limit per category, shown as a meter on the overview. _Added 2026-12-08_
@@ -39,3 +38,4 @@ Product or technical decisions that are still open. If one blocks work, pick the
 - [x] `EXPENSESMA-11` **Custom categories**: cancelled 2026-12-08, a duplicate of `EXPENSESMA-21`.
 - [x] `EXPENSESMA-15` **Merge merchants**: closed 2026-12-08, already done in fddbac5 (merchant customization).
 - [x] `EXPENSESMA-21` **Custom categories**: closed 2026-12-08 in PR #1.
+- [x] `EXPENSESMA-8` **Edit a purchase fully**: closed 2026-12-09 in `feat/edit-purchases-and-duplicates` (an Edit sheet, plus changing or deleting many at once).

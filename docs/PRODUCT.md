@@ -11,7 +11,7 @@ One person (or a household, each with their own account) living in Argentina wan
 | Page | EN / ES | Purpose |
 |---|---|---|
 | Overview | Overview / Resumen | The month's total against last month, stat tiles, insights, and every chart |
-| Transactions | Transactions / Movimientos | One month's purchases: search, filter by category, change a category, delete |
+| Transactions | Transactions / Movimientos | One month's purchases, or all of them: search, filter by category and card, edit one, change or delete many at once |
 | Import | Import / Importar | Drop a statement, watch it read and matched, add it or discard it |
 | Merchant memory | Merchant memory / Memoria de comercios | Guesses waiting for the person, and everything memory knows |
 | You & settings | You & settings / Vos y ajustes | Profile, currencies and rates, AI model and key, rules, cards, your data, and the exact prompts |
@@ -32,6 +32,8 @@ Desktop (≥960 px) shows a side rail; phones show a dock at the bottom. The top
 - A purchase's category is its own if set, else its merchant's. A merchant nobody could identify files its purchases as **Unsorted**.
 - **Categories** are the eight built-in ones plus any the person makes (Cloud, Kids), in Settings or through the assistant. Their own categories are usable everywhere a built-in one is and take one of the eight chart colors (the least used, unless they pick). Deleting one moves its merchants to Unsorted; purchases filed under it follow their merchant again.
 - Changing a purchase's category changes that purchase only. Confirming a merchant changes all of them.
+- **Editing** a purchase changes its amount, currency, date, category, what paid and note. Who it was belongs to merchant memory: renaming or merging a merchant there moves every purchase from it.
+- **Many at once:** chosen purchases (any filter, in one month or all of them) can get a card, no card or a category in one step, or be deleted. If any of them isn't the person's, nothing changes.
 
 ## Statement imports
 
@@ -40,7 +42,7 @@ Desktop (≥960 px) shows a side rail; phones show a dock at the bottom. The top
 3. **Parse** (the api, not the model): dates as day/month with the latest year that isn't in the future, amounts in either decimal convention, currencies from codes or symbols (`$` is pesos, `US$`/`U$S` dollars). Rows with `???`, negative amounts or unknown currencies are skipped.
 4. **Match** each descriptor against merchant memory: the exact descriptor first, then its **stem** (without trailing reference codes like `#10234`, `SUC 112`, `*2K4L87QZ1` or installment marks like `C.03/06`). A tail without digits is a name, so `MERPAGO*X` and `MERPAGO*Y` stay different sellers.
 5. **Guess** the rest: the merchant model gets every unknown descriptor at once and returns a merchant name, a category, a confidence (0–100) and a one-sentence reason in the person's language. A guess under 40, or with a category outside the catalog, is **unknown** and files as Unsorted.
-6. **Duplicates:** a row whose merchant, day, amount and currency match a recorded purchase is shown as already added and isn't added again.
+6. **Duplicates:** a line is already added when a recorded purchase has its day, amount and currency and the same seller: the same merchant, a descriptor that reads the same or nearly (same stem, one inside the other, or a misreading away, as from a screenshot of the same statement), or its name. Each recorded purchase accounts for one line, so two identical charges on one statement stay two; another installment of the same purchase (3 of 6 after 2 of 6) is a new charge. Lines are checked when read and again when added, so two imports of one statement waiting at the same time add it once. When half the lines or more are already added, the review says the statement looks already imported; when the same file waits in another import, it says that too.
 7. **What paid:** the reading model also copies the statement's card line (network, bank, last four digits). When exactly one of the person's payment methods has those four digits in its name, it's chosen; otherwise the assistant proposes one, or a new one named after the card.
 8. **Review:** each line's category and merchant can be changed on the spot, and lines can be left out. Naming a line's merchant teaches merchant memory at once: that descriptor names the merchant from then on, and past purchases read from it follow.
 9. **The assistant** takes a first look as soon as the lines are matched, and answers whatever the person writes. It sees every line and what the app knows about them (categories, cards, rules, confirmed merchants), and **proposes** changes (a line's category or merchant, leaving lines out, notes, the card, a new card or category, a rule) and **asks** what it can't work out, with options to click. Nothing changes until the person applies; what they apply is stored right away. When they state a general preference, it proposes the rule itself, so nothing has to be said twice. It never proposes the same change twice.
