@@ -46,7 +46,7 @@ export function NavRail({ review, footer }: { review: number; footer: ReactNode 
     place();
     window.addEventListener('resize', place);
     return () => window.removeEventListener('resize', place);
-  }, [location.pathname, review]);
+  }, [location.pathname, review, admin]);
 
   return (
     <aside className={styles.rail}>
