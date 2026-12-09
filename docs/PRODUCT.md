@@ -15,6 +15,7 @@ One person (or a household, each with their own account) living in Argentina wan
 | Import | Import / Importar | Drop a statement, watch it read and matched, add it or discard it |
 | Merchant memory | Merchant memory / Memoria de comercios | Guesses waiting for the person, and everything memory knows |
 | You & settings | You & settings / Vos y ajustes | Profile, currencies and rates, AI model and key, rules, cards, your data, and the exact prompts |
+| Backoffice | Backoffice / Backoffice | Admins only: what the AI cost the whole server (see Accounts) |
 
 Desktop (≥960 px) shows a side rail; phones show a dock at the bottom. The top bar has the month and currency pickers (Overview and Transactions), Add expense and Import statement. **N** opens Add expense from anywhere; a file dropped anywhere starts an import.
 
@@ -45,7 +46,8 @@ Desktop (≥960 px) shows a side rail; phones show a dock at the bottom. The top
 8. **Review:** each line's category and merchant can be changed on the spot, and lines can be left out. Naming a line's merchant teaches merchant memory at once: that descriptor names the merchant from then on, and past purchases read from it follow.
 9. **The assistant** takes a first look as soon as the lines are matched, and answers whatever the person writes. It sees every line and what the app knows about them (categories, cards, rules, confirmed merchants), and **proposes** changes (a line's category or merchant, leaving lines out, notes, the card, a new card or category, a rule) and **asks** what it can't work out, with options to click. Nothing changes until the person applies; what they apply is stored right away. When they state a general preference, it proposes the rule itself, so nothing has to be said twice. It never proposes the same change twice.
 10. The person **adds** the lines left in, or **discards** the import. An import never added or discarded is forgotten after `imports.keep_minutes`.
-11. A failure (no key, key refused, provider busy or down, model refused, no table in the answer) ends the import with a reason and a way to fix it. When the assistant can't answer, the lines stay as they are and it says why.
+11. **Nerd view:** the review screen can show every AI call made for the import, word for word: the system prompt, the messages and parameters as sent (the file itself left out), the raw answer, and the model, effort, key, stop reason, request id, tokens, time and cost. It's only there because only a pending import keeps them; it goes when the import is added or discarded.
+12. A failure (no key, key refused, provider busy or down, model refused, no table in the answer) ends the import with a reason and a way to fix it. When the assistant can't answer, the lines stay as they are and it says why.
 
 ## Merchant memory
 
@@ -84,6 +86,7 @@ For one month in one currency. Every number comes from the api.
 - Sign in with Google. `ALLOWED_EMAILS` limits who can create an account. In development, sign-in by email alone (`DEV_LOGIN_ENABLED`), refused in production.
 - **Download my data:** everything as JSON (`format`, `version`), or purchases as CSV.
 - **Delete my account:** type your email; everything goes.
+- **Backoffice** (`/admin`): for the emails in `ADMIN_EMAILS` only; anyone else gets a 404. It shows what the AI cost the whole server, this month and all time, month by month by job, by key (the server's or each person's own, told apart by a fingerprint and the last four characters), by model and by person, and the latest calls: costs, tokens and emails, never what was sent. A deleted account takes its usage with it. Each person still sees their own usage in Settings.
 
 ## i18n
 
