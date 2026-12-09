@@ -18,7 +18,7 @@ from dependencies import (
     logger,
 )
 from main import app
-from services.ai_types import AiCall, ChatTurn, Document, MerchantGuess, Reply, Usage
+from services.ai_types import AiCall, ChatTurn, Document, MerchantGuess, Reply, Trace, Usage
 from services.import_jobs import ImportJobs
 from services.pending_imports import PendingImports
 
@@ -28,6 +28,11 @@ READ_USAGE = Usage(input_tokens=12_000, output_tokens=800)
 GUESS_USAGE = Usage(input_tokens=3_000, output_tokens=400)
 ASSIST_USAGE = Usage(input_tokens=5_000, output_tokens=300)
 EMPTY_ANSWER = {"message": "Everything looks right.", "actions": [], "questions": []}
+
+
+def _trace(call: AiCall, system: str, response: str) -> Trace:
+    """What a provider would say about a request, for the nerd view."""
+    return Trace({"model": call.model, "system": system}, response, "end_turn", "req_1", call.model)
 
 
 @dataclass
@@ -55,7 +60,7 @@ class FakeGateway:
         self.sources.append(source)
         if self.error:
             raise self.error
-        return Reply(self.markdown, READ_USAGE)
+        return Reply(self.markdown, READ_USAGE, _trace(call, system, self.markdown))
 
     async def guess_merchants(
         self, call: AiCall, system: str, descriptors: list[str], categories: list[str]
@@ -65,7 +70,7 @@ class FakeGateway:
             raise self.error
         assert "unsorted" not in categories
         guesses = [MerchantGuess(d, *self.guesses[d]) for d in descriptors if d in self.guesses]
-        return Reply(guesses, GUESS_USAGE)
+        return Reply(guesses, GUESS_USAGE, _trace(call, system, str(descriptors)))
 
     async def assist(
         self, call: AiCall, system: str, turns: list[ChatTurn], schema: dict
@@ -76,7 +81,7 @@ class FakeGateway:
             raise self.error
         assert schema["required"] == ["message", "actions", "questions"]
         answer = self.answers.pop(0) if self.answers else EMPTY_ANSWER
-        return Reply(answer, ASSIST_USAGE)
+        return Reply(answer, ASSIST_USAGE, _trace(call, system, str(answer)))
 
 
 @pytest.fixture

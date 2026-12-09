@@ -25,6 +25,7 @@ And in production it also needs, to be usable:
 - `COOKIE_SECURE=true` behind HTTPS (the compose file defaults to it).
 - `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`: the only way to sign in in production. The OAuth client's authorized redirect URI is `<PUBLIC_URL>/api/auth/google/callback`.
 - `ALLOWED_EMAILS`: who can create an account. Leave it empty only if anyone with a Google account may use the server.
+- `ADMIN_EMAILS`: who sees the backoffice at `/admin`: the AI spend of every account, by month, person, key, model and job. Everyone else gets a 404 there.
 - `ANTHROPIC_API_KEY` (optional): a key for people who don't bring their own. Set `ALLOWED_EMAILS` with it.
 
 `DEV_LOGIN_ENABLED` must not be set: the api won't start with it in production.

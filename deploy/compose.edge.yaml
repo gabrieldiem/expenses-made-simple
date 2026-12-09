@@ -81,6 +81,8 @@ services:
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?set GOOGLE_CLIENT_SECRET in Portainer}
       # Comma-separated. Required: the server's AI key pays for whoever signs in.
       ALLOWED_EMAILS: ${ALLOWED_EMAILS:?set ALLOWED_EMAILS in Portainer}
+      # Comma-separated. Who sees the backoffice (/admin); nobody when empty.
+      ADMIN_EMAILS: ${ADMIN_EMAILS:-}
       AI_PROVIDER: ${AI_PROVIDER:-bedrock}
       AI_MODEL: ${AI_MODEL:-moonshotai.kimi-k2.5}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}

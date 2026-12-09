@@ -18,7 +18,8 @@ from db.repositories.user_repository import UserRepository
 from db.tables.merchant import Merchant
 from db.tables.user import User
 from services.ai_settings_service import AiSettingsService, AiSetup
-from services.ai_types import MerchantGuess, Usage
+from services.ai_types import AiCall, MerchantGuess, Reply
+from services.inference import inference_of
 from services.catalog import UNSORTED
 from services.category_service import CategoryService
 from services.descriptor import descriptor_key
@@ -117,10 +118,14 @@ class ImportReader:
         item.finished_at = self._now()
 
     async def _count(
-        self, item: PendingImport, user: User, setup: AiSetup, job: str, usage: Usage
+        self, item: PendingImport, user: User, sent: tuple[AiSetup, AiCall, str], reply: Reply
     ) -> None:
-        cost = await self._services.usage.record(user, job, (setup.model, setup.key_source), usage)
-        item.count(usage, cost)
+        """Record what a call cost, and keep it on the import for the nerd view. `sent`: the
+        setup, the call made and its job."""
+        setup, call, job = sent
+        cost = await self._services.usage.record(user, job, setup, reply.usage)
+        outcome = (reply.usage, reply.trace, cost)
+        item.log(inference_of(job, call, setup.key_source, outcome, self._now()))
 
     async def _read_and_match(
         self, item: PendingImport, user: User, upload: StatementFile, note: str
@@ -137,7 +142,7 @@ class ImportReader:
             source = extracted.document if extracted.document is not None else extracted.text
             system = render(self._services.prompts.reading(user, note))
             reply = await setup.gateway.read_statement(setup.reading, source, system)
-            await self._count(item, user, setup, "reading", reply.usage)
+            await self._count(item, user, (setup, setup.reading, "reading"), reply)
             item.markdown = reply.value
             item.card = card_line(reply.value)
             table = parse_table(reply.value, ctx)
@@ -226,7 +231,7 @@ class ImportReader:
         for start in range(0, len(descriptors), _GUESS_BATCH):
             batch = descriptors[start : start + _GUESS_BATCH]
             reply = await setup.gateway.guess_merchants(setup.merchant, system, batch, list(ids))
-            await self._count(item, user, setup, "merchants", reply.usage)
+            await self._count(item, user, (setup, setup.merchant, "merchants"), reply)
             for guess in reply.value:
                 found[descriptor_key(guess.descriptor)] = guess
         return found

@@ -65,6 +65,9 @@ class AiSetup:
     merchant: AiCall
     ask_below: int
     key_source: str
+    # SecretBox.fingerprint of the key and its last four characters, for the backoffice.
+    key_id: str = ""
+    key_hint: str = ""
 
 
 class AiSettingsService:
@@ -220,6 +223,8 @@ class AiSettingsService:
             merchant=AiCall(api_key, model.id, d.merchant_max_tokens, _MERCHANT_EFFORT),
             ask_below=row.ask_below,
             key_source=source,
+            key_id=self._box.fingerprint(api_key),
+            key_hint=key_hint(api_key),
         )
 
     async def check(self, user: User) -> None:

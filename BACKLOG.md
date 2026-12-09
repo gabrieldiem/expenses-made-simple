@@ -12,6 +12,7 @@ Product or technical decisions that are still open. If one blocks work, pick the
 
 - [ ] `EXPENSESMA-4` **Refunds and credits** (product, M): imports skip negative amounts. Decide whether refunds should subtract from their category (and how they show in charts). _Added 2026-12-08_
 - [ ] `EXPENSESMA-20` **Same date window for imported and typed purchases** (api+web, S): purchases typed by hand must fall within the last 10 years (`services/transaction_service.py` `_OLDEST_YEARS`, `DateOutOfRange`), but imports accept any date; a sample PDF of 2006–2009 statements would have been added as is. Decide whether imports apply the same window (and say so per row) or the manual limit goes. _Added 2026-12-08_
+- [ ] `EXPENSESMA-24` **Keep AI spend after an account is deleted** (api+product, S): deleting an account deletes its `ai_usage` rows, so the backoffice loses those charges and stops matching the provider's bill. Decide whether usage outlives the account without the email ("deleted account"), or goes with everything as the privacy promise says today. _Added 2026-12-08_
 
 ## Later
 
@@ -30,6 +31,7 @@ Product or technical decisions that are still open. If one blocks work, pick the
 - [ ] `EXPENSESMA-17` **Split the JS bundle per page** (web, S): the build is one 419 KB chunk (131 KB gzipped). Lazy-load each page. _Added 2026-12-08_
 - [ ] `EXPENSESMA-18` **Imports lost on a worker crash** (api, S): background reading runs in the uvicorn process. A crash mid-read leaves the import in `reading` until cleanup. Mark imports stuck in reading for over 10 minutes as failed on startup. _Added 2026-12-08_
 - [ ] `EXPENSESMA-19` **The overview reads every purchase in the window** (api, S): fine for a household, but it loads up to twelve months of rows per request. Aggregate in SQL if it ever gets slow (measure first). _Added 2026-12-08_
+- [ ] `EXPENSESMA-23` **Settings usage leaves out the assistant** (web, S): Settings → AI usage lists the cost by job for reading and merchants only (`SettingsPage.tsx`, UsageCard), so the assistant's cost is in the totals but not in the list. Add its row (`usage_job_assistant` exists). _Added 2026-12-08_
 
 ## Done
 
@@ -38,4 +40,5 @@ Product or technical decisions that are still open. If one blocks work, pick the
 - [x] `EXPENSESMA-11` **Custom categories**: cancelled 2026-12-08, a duplicate of `EXPENSESMA-21`.
 - [x] `EXPENSESMA-15` **Merge merchants**: closed 2026-12-08, already done in fddbac5 (merchant customization).
 - [x] `EXPENSESMA-21` **Custom categories**: closed 2026-12-08 in PR #1.
+- [x] `EXPENSESMA-22` **Encrypt each person's data so the operator can't read it**: skipped 2026-12-08: with Google sign-in it needs an external key store or something people must remember, and neither is wanted.
 - [x] `EXPENSESMA-8` **Edit a purchase fully**: closed 2026-12-09 in `feat/edit-purchases-and-duplicates` (an Edit sheet, plus changing or deleting many at once).

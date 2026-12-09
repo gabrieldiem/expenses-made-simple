@@ -237,7 +237,8 @@
 
   .brand,
   .footer,
-  .navText {
+  .navText,
+  .railOnly {
     display: none;
   }
 

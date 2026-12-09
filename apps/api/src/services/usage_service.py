@@ -10,6 +10,7 @@ from db.repositories.ai_usage_repository import AiUsageRepository
 from db.repositories.exchange_rate_repository import ExchangeRateRepository
 from db.tables.ai_usage import AiUsage
 from db.tables.user import User
+from services.ai_settings_service import AiSetup
 from services.ai_types import Usage
 from services.catalog import AiModel
 from services.money import month_start, shift_month
@@ -71,18 +72,18 @@ class UsageService:
         self._now = now
         self._zone = ZoneInfo(time_zone)
 
-    async def record(
-        self, user: User, job: str, call: tuple[AiModel, str], usage: Usage
-    ) -> Decimal:
-        """Store one call and return what it cost in dollars. `call`: (model, key source)."""
-        model, key_source = call
+    async def record(self, user: User, job: str, setup: AiSetup, usage: Usage) -> Decimal:
+        """Store one call and return what it cost in dollars, at the price of its model."""
+        model = setup.model
         cost = model.prices.cost(usage.input_tokens, usage.output_tokens)
         await self._usage.add(
             AiUsage(
                 user_id=user.id,
                 model=model.id,
                 job=job,
-                key_source=key_source,
+                key_source=setup.key_source,
+                key_id=setup.key_id or None,
+                key_hint=setup.key_hint or None,
                 input_tokens=usage.input_tokens,
                 output_tokens=usage.output_tokens,
                 cost_usd=cost,

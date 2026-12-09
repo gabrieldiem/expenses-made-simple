@@ -1,6 +1,7 @@
 import { Route, Routes } from 'react-router';
 
 import { AppShell } from './components/AppShell';
+import { AdminPage } from './features/admin/AdminPage';
 import { Gate } from './features/auth/Gate';
 import { LoginPage } from './features/auth/LoginPage';
 import { ImportPage } from './features/import/ImportPage';
@@ -28,6 +29,7 @@ export function App() {
           <Route path="import" element={<ImportPage />} />
           <Route path="merchants" element={<MerchantsPage />} />
           <Route path="settings/:section?" element={<SettingsPage />} />
+          <Route path="admin" element={<AdminPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Route>

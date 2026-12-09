@@ -1,7 +1,7 @@
 """Statement imports. They live in the server's memory until added or discarded."""
 
 from datetime import date, datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, StringConstraints
 
@@ -133,6 +133,31 @@ class ImportResponse(BaseModel):
     seen_before: SeenBeforeResponse | None = None
     created_at: datetime
     finished_at: datetime | None
+
+
+class InferenceResponse(BaseModel):
+    # pylint: disable=too-many-instance-attributes
+    """One AI call made for an import, for the nerd view. `job`: reading, merchants or
+    assistant. `request` is the body as sent (files as a placeholder, never the key) and
+    `response` the model's raw answer; both null when the provider gave no trace. Costs are US
+    dollars as decimal text."""
+
+    job: str
+    model: str
+    answered_by: str | None
+    effort: str
+    max_tokens: int
+    key_source: str
+    at: datetime
+    duration_ms: int | None
+    input_tokens: int
+    output_tokens: int
+    cached_tokens: int | None
+    cost_usd: str
+    stop_reason: str | None
+    request_id: str | None
+    request: dict[str, Any] | None
+    response: str | None
 
 
 class ImportSummaryResponse(BaseModel):

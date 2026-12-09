@@ -267,11 +267,32 @@ async def test_an_import_is_added_once_discarded_once_and_its_purchases_stay(
     assert len(listed) == 4 and {i["descriptor"] for i in listed} >= {"CURSOR, AI POWERED IDE"}
 
 
+async def test_the_nerd_view_shows_every_call_word_for_word_until_the_import_is_added(
+    client, me, ai, mid_december
+):
+    item = await _read(client, ai)
+    response = await client.get(f"/api/imports/{item['id']}/inferences")
+    calls = response.json()
+    assert [c["job"] for c in calls] == ["reading", "merchants", "assistant"]
+    reading = calls[0]
+    assert (reading["model"], reading["effort"], reading["key_source"]) == (
+        "claude-haiku-5-5",
+        "low",
+        "yours",
+    )
+    assert reading["response"] == TABLE and "You copy" in reading["request"]["system"]
+    assert (reading["input_tokens"], reading["stop_reason"]) == (12_000, "end_turn")
+    assert "sk-ant-test-0000-abcd" not in response.text
+    await client.post(f"/api/imports/{item['id']}/add", json={})
+    assert (await client.get(f"/api/imports/{item['id']}/inferences")).json() == []
+
+
 async def test_someone_elses_import_is_not_found(client, other_client, me, ai, mid_december):
     item = await _read(client, ai)
     await other_client.post("/api/auth/dev-login", json={"email": "other@example.com"})
     assert (await other_client.get(f"/api/imports/{item['id']}")).status_code == 404
     assert (await other_client.post(f"/api/imports/{item['id']}/add", json={})).status_code == 404
+    assert (await other_client.get(f"/api/imports/{item['id']}/inferences")).status_code == 404
 
 
 async def test_logging_out_forgets_imports_still_waiting(client, me, ai, mid_december):

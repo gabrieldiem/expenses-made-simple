@@ -17,7 +17,7 @@ npm run e2e          # playwright test (needs the dev stack and the demo account
 
 ## Stack
 
-- Routing: React Router. Pages: `/overview`, `/transactions`, `/import`, `/merchants`, `/settings/:section?`, and `/login` when signed out.
+- Routing: React Router. Pages: `/overview`, `/transactions`, `/import`, `/merchants`, `/settings/:section?`, `/admin` (admins only, in the side rail; phones reach it from Settings), and `/login` when signed out.
 - Server state: TanStack Query. Every API call goes through `src/api/` (`client.ts` plus one hook per endpoint in `hooks.ts`). Components never call `fetch`.
 - The month and currency a page shows live in the URL (`?month=2026-11&cur=USD`, `features/period.ts`; Transactions also takes `month=all`), so any view can be bookmarked.
 - Charts are hand-built SVG in `src/charts/` that follow the `dataviz` skill: thin marks, 2px gaps between parts, hover tooltips through `data-tip`, and a `ChartTable` for screen readers. No chart library.

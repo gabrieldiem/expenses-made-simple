@@ -98,12 +98,15 @@ type ProposalProps = {
   item: StatementImport;
   proposal: Proposal;
   busy: boolean;
+  /** Whether its questions still wait for an answer: nobody wrote after this turn. */
+  answerable: boolean;
   onAnswer: (text: string) => void;
 };
 
 /** What one answer proposes: changes to keep or untick, then Apply; questions with options to
- * click. Once answered, what happened to each change. */
-function ProposalView({ item, proposal, busy, onAnswer }: ProposalProps) {
+ * click. Once applied or dismissed, what happened to each change. Its questions stay either
+ * way: applying the changes doesn't answer them. */
+function ProposalView({ item, proposal, busy, answerable, onAnswer }: ProposalProps) {
   const { t } = useI18n();
   const methods = usePaymentMethods().data ?? [];
   const apply = useApplyProposal();
@@ -170,21 +173,25 @@ function ProposalView({ item, proposal, busy, onAnswer }: ProposalProps) {
           {t(errorMessageKey(apply.error))}
         </p>
       )}
-      {open &&
-        proposal.questions.map((question) => (
-          <QuestionView key={question.id} question={question} busy={busy} onAnswer={onAnswer} />
-        ))}
+      {proposal.questions.map((question) => (
+        <QuestionView
+          key={question.id}
+          question={question}
+          disabled={busy || !answerable}
+          onAnswer={onAnswer}
+        />
+      ))}
     </div>
   );
 }
 
 function QuestionView({
   question,
-  busy,
+  disabled,
   onAnswer,
 }: {
   question: AssistantQuestion;
-  busy: boolean;
+  disabled: boolean;
   onAnswer: (text: string) => void;
 }) {
   return (
@@ -196,7 +203,7 @@ function QuestionView({
             key={option}
             type="button"
             className={ui.chip}
-            disabled={busy}
+            disabled={disabled}
             onClick={() => onAnswer(`${question.text} ${option}`)}
           >
             {option}
@@ -208,11 +215,11 @@ function QuestionView({
 }
 
 function TurnView(
-  props: { item: StatementImport; turn: AssistantTurn; busy: boolean } & {
+  props: { item: StatementImport; turn: AssistantTurn; busy: boolean; last: boolean } & {
     onAnswer: (text: string) => void;
   },
 ) {
-  const { item, turn, busy, onAnswer } = props;
+  const { item, turn, busy, last, onAnswer } = props;
   if (turn.role === 'person') {
     return <li className={styles.you}>{turn.text}</li>;
   }
@@ -220,7 +227,13 @@ function TurnView(
     <li className={styles.them}>
       {turn.text && <p>{turn.text}</p>}
       {turn.proposal && (
-        <ProposalView item={item} proposal={turn.proposal} busy={busy} onAnswer={onAnswer} />
+        <ProposalView
+          item={item}
+          proposal={turn.proposal}
+          busy={busy}
+          answerable={last}
+          onAnswer={onAnswer}
+        />
       )}
     </li>
   );
@@ -257,7 +270,14 @@ export function Assistant({ item }: { item: StatementImport }) {
       {turns.length > 0 && (
         <ol className={styles.thread} aria-label={t('as_title')}>
           {turns.map((turn, i) => (
-            <TurnView key={i} item={item} turn={turn} busy={thinking} onAnswer={send} />
+            <TurnView
+              key={i}
+              item={item}
+              turn={turn}
+              busy={thinking}
+              last={i === turns.length - 1}
+              onAnswer={send}
+            />
           ))}
         </ol>
       )}

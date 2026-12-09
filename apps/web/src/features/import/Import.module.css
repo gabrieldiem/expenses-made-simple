@@ -906,3 +906,83 @@
   background: color-mix(in srgb, var(--warn) 14%, transparent);
   border-radius: 8px;
 }
+
+/* The nerd view: every AI call of the import, word for word. */
+.nerdToggle {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+
+.nerd {
+  margin-top: 16px;
+}
+
+.nerdCalls {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 0;
+  margin: 12px 0 0;
+  list-style: none;
+}
+
+.nerdCall {
+  min-width: 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.nerdHead {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: center;
+  font-size: 13px;
+}
+
+.nerdHead > :last-child {
+  margin-left: auto;
+}
+
+.nerdFacts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 8px 16px;
+  margin: 12px 0;
+  font-size: 12.5px;
+}
+
+.nerdFacts dt {
+  color: var(--ink-2);
+}
+
+.nerdFacts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.nerdRaw {
+  margin-top: 8px;
+}
+
+.nerdRaw summary {
+  min-height: 32px;
+  font-size: 13px;
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.nerdRaw pre {
+  max-height: 420px;
+  padding: 12px;
+  margin: 6px 0 0;
+  overflow: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--surface-2);
+  border-radius: 8px;
+}

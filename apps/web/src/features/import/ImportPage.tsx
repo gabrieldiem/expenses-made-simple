@@ -7,6 +7,7 @@ import {
   Send,
   ShieldCheck,
   StickyNote,
+  Terminal,
   Upload,
 } from 'lucide-react';
 import { useRef, useState } from 'react';
@@ -42,6 +43,7 @@ import type { MessageKey } from '../../i18n/en';
 import { formatDay, formatMoney } from '../../i18n/format';
 import { Assistant } from './Assistant';
 import { dropFile, heldFile } from './heldFiles';
+import { NerdView } from './NerdView';
 import styles from './Import.module.css';
 
 export function ImportPage() {
@@ -514,6 +516,7 @@ function Rows({ item }: { item: StatementImport }) {
   const change = useChangeImportRow();
   const choose = useChooseImportMethod();
   const toast = useToast();
+  const [nerd, setNerd] = useState(false);
   const fresh = item.rows.filter((r) => r.match !== 'duplicate' && r.included);
   const byCurrency: Record<string, number> = {};
   for (const row of fresh)
@@ -617,8 +620,24 @@ function Rows({ item }: { item: StatementImport }) {
         </div>
         {item.card && <p className={styles.card}>{t('imp_card', { card: item.card })}</p>}
         <AiCost item={item} />
+        <div className={styles.nerdToggle}>
+          <Button
+            size="small"
+            icon={Terminal}
+            aria-expanded={nerd}
+            aria-controls="nerd-view"
+            onClick={() => setNerd((open) => !open)}
+          >
+            {t(nerd ? 'nerd_hide' : 'nerd_show')}
+          </Button>
+        </div>
       </section>
       <Assistant item={item} />
+      {nerd && (
+        <div id="nerd-view">
+          <NerdView item={item} />
+        </div>
+      )}
     </>
   );
 }

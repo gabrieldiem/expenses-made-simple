@@ -13,6 +13,7 @@ from models.imports import (
     ImportRowResponse,
     ImportSummaryResponse,
     ImportUsageResponse,
+    InferenceResponse,
     InstallmentResponse,
     ProposalResponse,
     QuestionResponse,
@@ -26,6 +27,7 @@ from models.transactions import MerchantRef, TransactionResponse
 from services.merchant_service import MerchantEntry
 from services.import_types import ImportRow
 from services.assistant_types import Proposal
+from services.inference import Inference
 from services.pending_imports import PendingImport
 from services.transaction_service import TransactionView
 from services.usage_service import UsageTotals
@@ -36,8 +38,31 @@ def money_text(amount: Decimal) -> str:
     return f"{amount.quantize(Decimal('0.00000001'))}"
 
 
-def to_me(user: User) -> MeResponse:
-    """The profile."""
+def to_inference(inference: Inference) -> InferenceResponse:
+    """One AI call made for an import, word for word."""
+    trace = inference.trace
+    return InferenceResponse(
+        job=inference.job,
+        model=inference.model,
+        answered_by=trace.model if trace else None,
+        effort=inference.effort,
+        max_tokens=inference.max_tokens,
+        key_source=inference.key_source,
+        at=inference.at,
+        duration_ms=trace.duration_ms if trace else None,
+        input_tokens=inference.usage.input_tokens,
+        output_tokens=inference.usage.output_tokens,
+        cached_tokens=trace.cached_tokens if trace else None,
+        cost_usd=money_text(inference.cost_usd),
+        stop_reason=trace.stop_reason if trace else None,
+        request_id=trace.request_id if trace else None,
+        request=trace.request if trace else None,
+        response=trace.response if trace else None,
+    )
+
+
+def to_me(user: User, is_admin: bool = False) -> MeResponse:
+    """The profile, and whether they see the backoffice."""
     return MeResponse(
         id=str(user.id),
         email=user.email,
@@ -50,6 +75,7 @@ def to_me(user: User) -> MeResponse:
         about=user.about,
         rate_kind=user.rate_kind,  # type: ignore[arg-type]
         number_format=user.number_format,  # type: ignore[arg-type]
+        is_admin=is_admin,
     )
 
 

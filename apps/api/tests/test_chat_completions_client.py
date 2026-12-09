@@ -62,10 +62,16 @@ async def test_statement_text_goes_with_the_system_prompt_to_bedrock_with_the_ke
 async def test_a_photo_goes_inline_and_a_scan_goes_as_its_page_pictures():
     seen: list[httpx2.Request] = []
     gateway = _gateway(200, _answer("| Date |"), seen)
-    await gateway.read_statement(KIMI, Document(b"\x89PNG...", "image/png"), "Copy it.")
+    reply = await gateway.read_statement(KIMI, Document(b"\x89PNG...", "image/png"), "Copy it.")
     await gateway.read_statement(KIMI, Document(_photo_pdf(), "application/pdf"), "Copy it.")
     photo = json.loads(seen[0].content)["messages"][1]["content"][0]
     assert photo["image_url"]["url"].startswith("data:image/png;base64,")
+    # The nerd view gets the request as sent and the raw answer, never the picture or the key.
+    assert reply.trace is not None and reply.trace.response == "| Date |"
+    shown = reply.trace.request["messages"][1]["content"][0]["image_url"]["url"]
+    assert shown.startswith("data:image/png;base64,[") and "ABSK-test" not in json.dumps(
+        reply.trace.request
+    )
     scan_parts = json.loads(seen[1].content)["messages"][1]["content"]
     pictures = [p for p in scan_parts if p["type"] == "image_url"]
     assert len(pictures) == 2
