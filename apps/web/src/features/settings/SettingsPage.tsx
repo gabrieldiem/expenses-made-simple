@@ -1,6 +1,6 @@
 import { Download, LogOut, Moon, ShieldCheck, Sparkles, Sun, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { useParams } from 'react-router';
+import { Link, useParams } from 'react-router';
 
 import { errorMessageKey } from '../../api/errors';
 import {
@@ -50,7 +50,7 @@ import { useToast } from '../../components/toast';
 import ui from '../../components/ui.module.css';
 import { useI18n } from '../../i18n/context';
 import type { MessageKey } from '../../i18n/en';
-import { formatMoney, monthName, todayIso } from '../../i18n/format';
+import { formatMoney, formatUsdCost, monthName, todayIso, usdAmount } from '../../i18n/format';
 import type { Language, NumberFormat } from '../../i18n/translate';
 import { useChangeLanguage } from '../useProfileLanguage';
 import styles from './Settings.module.css';
@@ -570,25 +570,15 @@ function ZdrBlock({ ai, onConfirm }: { ai: AiSettings; onConfirm: (value: boolea
   );
 }
 
-/** `0.00420000` → `0,0042`: tiny dollar amounts keep up to four decimals so they don't read
- * as 0. */
-function usdAmount(text: string, numbers: NumberFormat): string {
-  return new Intl.NumberFormat(numbers, {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 4,
-  }).format(Number(text));
-}
-
-const formatUsd = (text: string, numbers: NumberFormat) => `US$ ${usdAmount(text, numbers)}`;
-
 function UsageCard() {
   const { t, n, lang, numbers } = useI18n();
   const usage = useAiUsage().data;
+  const admin = useMe().data?.is_admin ?? false;
   if (!usage) return null;
   const totals = (label: MessageKey, u: UsageTotals, main: number | null) => (
     <div className={styles.usageTile}>
       <span>{t(label)}</span>
-      <b className="num">{formatUsd(u.cost_usd, numbers)}</b>
+      <b className="num">{formatUsdCost(u.cost_usd, numbers)}</b>
       {main !== null && (
         <small>
           {t('usage_main', {
@@ -621,7 +611,7 @@ function UsageCard() {
               <div key={job} className={styles.rule}>
                 <span>{t(job === 'reading' ? 'usage_job_reading' : 'usage_job_merchants')}</span>
                 <span className="num muted">
-                  {n(u.input_tokens + u.output_tokens)} tok · {formatUsd(u.cost_usd, numbers)}
+                  {n(u.input_tokens + u.output_tokens)} tok · {formatUsdCost(u.cost_usd, numbers)}
                 </span>
               </div>
             );
@@ -638,7 +628,7 @@ function UsageCard() {
                       <i style={{ width: busiest ? `${(cost / busiest) * 100}%` : 0 }} />
                     </td>
                     <td className="num">{n(m.totals.input_tokens + m.totals.output_tokens)}</td>
-                    <td className="num">{formatUsd(m.totals.cost_usd, numbers)}</td>
+                    <td className="num">{formatUsdCost(m.totals.cost_usd, numbers)}</td>
                   </tr>
                 );
               })}
@@ -653,6 +643,11 @@ function UsageCard() {
           output: usdAmount(usage.output_per_mtok, numbers),
         })}
       </p>
+      {admin && (
+        <p className={styles.help}>
+          <Link to="/admin">{t('adm_link')}</Link>
+        </p>
+      )}
     </Section>
   );
 }

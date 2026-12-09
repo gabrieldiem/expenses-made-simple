@@ -1,24 +1,31 @@
-import { BookOpenCheck, LayoutDashboard, List, Upload, UserRound } from 'lucide-react';
+import { BookOpenCheck, Gauge, LayoutDashboard, List, Upload, UserRound } from 'lucide-react';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { NavLink, useLocation } from 'react-router';
 
+import { useMe } from '../api/hooks';
 import { useI18n } from '../i18n/context';
 import type { MessageKey } from '../i18n/en';
 import styles from './AppShell.module.css';
 import { cx } from './cx';
 
-const TABS: { to: string; label: MessageKey; icon: typeof List }[] = [
+type Tab = { to: string; label: MessageKey; icon: typeof List; railOnly?: boolean };
+
+const TABS: Tab[] = [
   { to: '/overview', label: 'nav_overview', icon: LayoutDashboard },
   { to: '/transactions', label: 'nav_transactions', icon: List },
   { to: '/import', label: 'nav_import', icon: Upload },
   { to: '/merchants', label: 'nav_merchants', icon: BookOpenCheck },
   { to: '/settings', label: 'nav_settings', icon: UserRound },
 ];
+/** Admins only, and only in the side rail: phones reach it from Settings → AI usage. */
+const ADMIN_TAB: Tab = { to: '/admin', label: 'nav_admin', icon: Gauge, railOnly: true };
 
 /** Side rail on desktop, a dock at the bottom on phones. The highlight slides to the tab. */
 export function NavRail({ review, footer }: { review: number; footer: ReactNode }) {
   const { t } = useI18n();
   const location = useLocation();
+  const admin = useMe().data?.is_admin ?? false;
+  const tabs = admin ? [...TABS, ADMIN_TAB] : TABS;
   const nav = useRef<HTMLElement>(null);
   const [mark, setMark] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
 
@@ -71,11 +78,13 @@ export function NavRail({ review, footer }: { review: number; footer: ReactNode 
             }}
           />
         )}
-        {TABS.map(({ to, label, icon: Icon }) => (
+        {tabs.map(({ to, label, icon: Icon, railOnly }) => (
           <NavLink
             key={to}
             to={to}
-            className={({ isActive }) => cx(styles.navLink, isActive && styles.navOn)}
+            className={({ isActive }) =>
+              cx(styles.navLink, isActive && styles.navOn, railOnly && styles.railOnly)
+            }
           >
             <Icon aria-hidden="true" />
             <span className={styles.navText}>{t(label)}</span>

@@ -36,6 +36,7 @@ const TITLES: Record<string, MessageKey> = {
   import: 'nav_import',
   merchants: 'nav_merchants',
   settings: 'nav_settings',
+  admin: 'nav_admin',
 };
 const PERIOD_PAGES = ['overview', 'transactions'];
 

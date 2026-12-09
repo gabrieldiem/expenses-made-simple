@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tansta
 
 import { ApiError, apiRequest } from './client';
 import type {
+  AdminUsage,
   AiChoices,
   AiSettings,
   AiUsage,
@@ -521,6 +522,14 @@ export const useSaveAiKey = () =>
   );
 export const useForgetAiKey = () =>
   useAiMutation(() => apiRequest<AiSettings>('/ai/key', { method: 'DELETE' }));
+
+/** The backoffice: every account's AI spend. A 404 for anyone but an admin. */
+export function useAdminUsage() {
+  return useQuery({
+    queryKey: ['admin', 'usage'],
+    queryFn: ({ signal }) => apiRequest<AdminUsage>('/admin/usage', { signal }),
+  });
+}
 
 export function useAiUsage() {
   return useQuery({
