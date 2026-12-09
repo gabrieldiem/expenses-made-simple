@@ -98,6 +98,16 @@ class ImportUsageResponse(BaseModel):
     cost_usd: str
 
 
+class SeenBeforeResponse(BaseModel):
+    """This import may repeat one already made. `kind`: content (`lines` of its lines are on
+    record already: the same statement, from this file or another) or pending (the same file,
+    as `file_name`, is waiting in another import)."""
+
+    kind: Literal["content", "pending"]
+    file_name: str
+    lines: int
+
+
 class ImportResponse(BaseModel):
     # pylint: disable=too-many-instance-attributes
     """An import. `status`: reading, matching, ready, added, failed. `how`: table (read on the
@@ -120,6 +130,7 @@ class ImportResponse(BaseModel):
     skipped: dict[str, int]
     added_count: int
     usage: ImportUsageResponse
+    seen_before: SeenBeforeResponse | None = None
     created_at: datetime
     finished_at: datetime | None
 
@@ -177,6 +188,8 @@ class PaymentMethodChoiceRequest(BaseModel):
 
 
 class AddImportResponse(BaseModel):
-    """How many purchases were added."""
+    """How many purchases were added, and how many lines were left out because they were on
+    record by then."""
 
     added: int
+    already: int = 0

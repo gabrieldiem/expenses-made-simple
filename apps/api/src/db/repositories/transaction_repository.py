@@ -62,28 +62,6 @@ class TransactionRepository:
         found = await self._session.get(Transaction, transaction_id)
         return found if found is not None and found.user_id == user_id else None
 
-    async def exists(
-        self,
-        user_id: uuid.UUID,
-        merchant_id: uuid.UUID,
-        day: date,
-        amount_minor: int,
-        currency: str,
-    ) -> bool:
-        """Whether this exact purchase is already recorded (an import read twice)."""
-        result = await self._session.execute(
-            select(Transaction.id)
-            .where(
-                Transaction.user_id == user_id,
-                Transaction.merchant_id == merchant_id,
-                Transaction.occurred_on == day,
-                Transaction.amount_minor == amount_minor,
-                Transaction.currency == currency,
-            )
-            .limit(1)
-        )
-        return result.first() is not None
-
     async def add(self, transaction: Transaction) -> Transaction:
         """Insert and flush."""
         self._session.add(transaction)

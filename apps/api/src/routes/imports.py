@@ -109,8 +109,8 @@ async def add(
         payment_method_id=parse_id(body.payment_method_id, PaymentMethodNotFound),
         categories=dict(body.categories),
     )
-    added = await imports.add(user, require_id(import_id, ImportNotFound), choices)
-    return AddImportResponse(added=added)
+    result = await imports.add(user, require_id(import_id, ImportNotFound), choices)
+    return AddImportResponse(added=result.added, already=result.already)
 
 
 @router.delete(
