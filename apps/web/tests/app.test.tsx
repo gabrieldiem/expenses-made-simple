@@ -206,3 +206,48 @@ describe('changing many purchases at once', () => {
     expect(await screen.findByText('Card set on 2 purchases')).toBeInTheDocument();
   });
 });
+
+describe('editing a payment method in Settings', () => {
+  const AI = {
+    provider: 'anthropic',
+    model: 'claude-haiku-5-5',
+    ask_below: 90,
+    key_source: 'server',
+    key_hint: null,
+    key_unreadable: false,
+    zdr_confirmed: true,
+    zdr_required: true,
+    zdr_ok: true,
+  };
+
+  it('changes the kind, and puts a name already taken back with why', async () => {
+    const fetchMock = mockApi({
+      ...SIGNED_IN,
+      'GET /api/ai': [200, AI],
+      'GET /api/payment-methods': [
+        200,
+        [
+          { id: 'pm1', name: 'Visa', kind: 'card' },
+          { id: 'pm2', name: 'Amex', kind: 'card' },
+        ],
+      ],
+      'PATCH /api/payment-methods/pm1': (body) =>
+        (body as { name?: string }).name
+          ? [409, { detail: { code: 'payment_method_name_taken' } }]
+          : [200, { id: 'pm1', name: 'Visa', kind: 'account' }],
+    });
+    renderApp('/settings');
+    await userEvent.selectOptions(await screen.findByLabelText('What Visa is'), 'account');
+    const name = screen.getByLabelText('Rename Visa');
+    await userEvent.clear(name);
+    await userEvent.type(name, ' amex ');
+    await userEvent.tab();
+
+    const sent = fetchMock.mock.calls
+      .filter(([url, init]) => url === '/api/payment-methods/pm1' && init?.method === 'PATCH')
+      .map(([, init]) => JSON.parse(String(init?.body)) as unknown);
+    expect(sent).toEqual([{ kind: 'account' }, { name: 'amex' }]);
+    expect(await screen.findByText('You already have one with that name.')).toBeInTheDocument();
+    expect(name).toHaveValue('Visa');
+  });
+});

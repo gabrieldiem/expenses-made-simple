@@ -520,6 +520,8 @@ export const es: Messages = {
   set_cards_sub: 'Con qué pagás, para el gráfico Por tarjeta.',
   set_cards_name: 'Nombre',
   set_cards_add: 'Agregar',
+  set_cards_rename: 'Renombrar {name}',
+  set_cards_kind: 'Qué es {name}',
   kind_card: 'Tarjeta',
   kind_account: 'Cuenta',
   kind_cash: 'Efectivo',
