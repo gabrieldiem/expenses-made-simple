@@ -211,8 +211,14 @@
   display: flex;
   gap: 9px;
   align-items: center;
+  min-width: 0;
   font-weight: 500;
   white-space: nowrap;
+}
+
+.rankLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .rankBar {
@@ -316,7 +322,8 @@
   }
 
   .rankRow {
-    grid-template-columns: 100px minmax(0, 1fr) 84px;
+    grid-template-columns: 132px minmax(0, 1fr) 76px;
+    gap: 10px;
   }
 
   .recRow {

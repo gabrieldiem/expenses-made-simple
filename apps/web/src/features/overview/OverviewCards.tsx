@@ -259,7 +259,7 @@ export function CategoriesCard({ data }: CardProps) {
                   style={{ background: categoryColor(c.category) }}
                   aria-hidden="true"
                 />
-                {categoryLabel(c.category, t)}
+                <span className={styles.rankLabel}>{categoryLabel(c.category, t)}</span>
               </span>
               <span>
                 <i

@@ -50,12 +50,17 @@ export function Donut({
   const total = segments.reduce((sum, s) => sum + s.value, 0);
   const visible = segments.filter((s) => s.value > 0).length;
   const active = segments.find((s) => s.id === lit && s.value > 0);
+  const value = active ? active.display : center;
+  // The value stays on one line inside the hole: a long one gets a smaller font, never a wrap.
+  const hole = (r - thickness / 2) * 2 * 0.8;
+  const base = size > 180 ? 24 : 19;
+  const fontSize = Math.min(base, hole / (value.length * 0.58));
   const lengths = segments.map((s) => (total ? (s.value / total) * circumference : 0));
   const offsets = lengths.map((_, i) => lengths.slice(0, i).reduce((sum, l) => sum + l, 0));
 
   return (
     <div
-      className={cx(styles.donut, lit && styles.hovering, size > 180 && styles.big)}
+      className={cx(styles.donut, lit && styles.hovering)}
       style={{ width: size, height: size }}
       onMouseLeave={() => setLit(null)}
     >
@@ -85,8 +90,12 @@ export function Donut({
           })}
         </g>
       </svg>
-      <div className={styles.center} aria-hidden="true">
-        <b>{active ? active.display : center}</b>
+      <div
+        className={styles.center}
+        style={{ padding: `0 ${size / 2 - hole / 2}px` }}
+        aria-hidden="true"
+      >
+        <b style={{ fontSize }}>{value}</b>
         <span>
           {active
             ? `${active.label} · ${Math.round((active.value / (total || 1)) * 100)}%`
