@@ -33,11 +33,30 @@ class Usage:
 
 
 @dataclass(frozen=True, slots=True)
+class Trace:
+    # pylint: disable=too-many-instance-attributes
+    """One request word for word, for the nerd view of the import it was made for: the body as
+    sent (files as a placeholder, see ai_trace.redacted; never the key, which goes in a header),
+    the model's raw answer and what the provider said about it. Kept in memory with the import;
+    never logged or stored."""
+
+    request: dict[str, Any]
+    response: str
+    stop_reason: str = ""
+    request_id: str = ""
+    # The model that answered, as the provider names it.
+    model: str = ""
+    cached_tokens: int = 0
+    duration_ms: int = 0
+
+
+@dataclass(frozen=True, slots=True)
 class Reply(Generic[T]):
-    """An answer and what it cost."""
+    """An answer, what it cost and, from a real provider, how it went."""
 
     value: T
     usage: Usage
+    trace: Trace | None = None
 
 
 @dataclass(frozen=True, slots=True)

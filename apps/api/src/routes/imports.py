@@ -24,10 +24,11 @@ from models.imports import (
     AddImportResponse,
     ImportResponse,
     ImportSummaryResponse,
+    InferenceResponse,
     PaymentMethodChoiceRequest,
     RowChangesRequest,
 )
-from models.mappers import to_import, to_import_summary
+from models.mappers import to_import, to_import_summary, to_inference
 from routes.ids import parse_id, require_id
 from services.errors import ImportNotFound, PaymentMethodNotFound
 from services.import_assistant import ImportAssistant
@@ -89,6 +90,23 @@ async def get_import(
 ) -> ImportResponse:
     """One import, with what the model wrote and every matched row."""
     return to_import(imports.get(user, require_id(import_id, ImportNotFound)))
+
+
+@router.get(
+    "/{import_id}/inferences",
+    response_model=list[InferenceResponse],
+    responses=error_responses(401, 404),
+)
+async def inferences(
+    import_id: str,
+    user: User = Depends(get_current_user),
+    imports: ImportService = Depends(get_import_service),
+) -> list[InferenceResponse]:
+    """The nerd view: every AI call made for this import, oldest first, with the request as
+    sent (files left out) and the model's raw answer. It goes when the import is added or
+    discarded."""
+    item = imports.get(user, require_id(import_id, ImportNotFound))
+    return [to_inference(i) for i in item.inferences]
 
 
 @router.post(

@@ -476,6 +476,7 @@ def build_import_assistant(
             prompts=build_prompt_service(session),
             usage=build_usage_service(session),
             logger=logger,
+            now=utc_now,
         ),
         build_import_editor(session),
     )

@@ -11,6 +11,7 @@ import asyncio
 import base64
 import io
 import json
+import time
 from logging import Logger
 from typing import Any
 
@@ -19,7 +20,8 @@ from pypdf import PdfReader
 from pypdf.errors import PdfReadError
 
 from clients.bedrock_retention import BedrockRetentionGuard
-from services.ai_types import AiCall, ChatTurn, Document, MerchantGuess, Reply, Usage
+from services.ai_trace import redacted
+from services.ai_types import AiCall, ChatTurn, Document, MerchantGuess, Reply, Trace, Usage
 from services.errors import (
     AiAnswerUnreadable,
     AiBusy,
@@ -96,6 +98,22 @@ def _usage(body: dict[str, Any]) -> Usage:
     )
 
 
+def _trace(request: dict[str, Any], body: dict[str, Any], duration_ms: int) -> Trace:
+    """The request and the raw answer, for the nerd view."""
+    choice = (body.get("choices") or [{}])[0]
+    usage = body.get("usage") or {}
+    details = usage.get("prompt_tokens_details") or {}
+    return Trace(
+        request=redacted(request),
+        response=str((choice.get("message") or {}).get("content") or ""),
+        stop_reason=str(choice.get("finish_reason") or ""),
+        request_id=str(body.get("id") or ""),
+        model=str(body.get("model") or request.get("model") or ""),
+        cached_tokens=int(details.get("cached_tokens") or 0),
+        duration_ms=duration_ms,
+    )
+
+
 class ChatCompletionsGateway:
     """Implements AiGateway for an OpenAI-style Chat Completions host. `transport`,
     `max_retries` and `retry_delay` let tests replace the network."""
@@ -116,6 +134,12 @@ class ChatCompletionsGateway:
         self._transport = transport
         self._max_retries = max_retries
         self._retry_delay = retry_delay
+
+    async def _ask(self, call: AiCall, request: dict[str, Any]) -> tuple[dict[str, Any], Trace]:
+        """Post a request; the answer's body and its trace."""
+        started = time.perf_counter()
+        body = await self._post(call, request)
+        return body, _trace(request, body, int((time.perf_counter() - started) * 1000))
 
     async def _post(self, call: AiCall, body: dict[str, Any]) -> dict[str, Any]:
         if self._retention is not None:
@@ -183,11 +207,10 @@ class ChatCompletionsGateway:
     async def read_statement(self, call: AiCall, source: Document | str, system: str) -> Reply[str]:
         """The statement as a markdown table, exactly as the model wrote it."""
         parts = _source_parts(source) + [{"type": "text", "text": _READ_INSTRUCTION}]
-        body = await self._post(call, self._body(call, system, parts))
-        choice = (body.get("choices") or [{}])[0]
-        if choice.get("finish_reason") == "length":
+        body, trace = await self._ask(call, self._body(call, system, parts))
+        if trace.stop_reason == "length":
             self._logger.warning("A statement didn't fit in %d output tokens", call.max_tokens)
-        return Reply(_text_of(body), _usage(body))
+        return Reply(_text_of(body), _usage(body), trace)
 
     async def guess_merchants(
         self, call: AiCall, system: str, descriptors: list[str], categories: list[str]
@@ -195,13 +218,13 @@ class ChatCompletionsGateway:
         """One structured guess per descriptor."""
         request = self._body(call, system, descriptors_message(descriptors))
         request["response_format"] = _guess_format(categories)
-        body = await self._post(call, request)
+        body, trace = await self._ask(call, request)
         try:
             data = json.loads(_text_of(body))
             guesses = [MerchantGuess(**item) for item in data["guesses"]]
         except (ValueError, KeyError, TypeError) as error:
             raise StatementUnreadable("the merchant guesses weren't valid JSON") from error
-        return Reply(guesses, _usage(body))
+        return Reply(guesses, _usage(body), trace)
 
     async def assist(
         self, call: AiCall, system: str, turns: list[ChatTurn], schema: dict[str, Any]
@@ -221,11 +244,11 @@ class ChatCompletionsGateway:
                 "json_schema": {"name": "assistant_answer", "strict": True, "schema": schema},
             },
         }
-        body = await self._post(call, request)
+        body, trace = await self._ask(call, request)
         try:
             answer = json.loads(_text_of(body))
         except ValueError as error:
             raise AiAnswerUnreadable("the assistant's answer wasn't JSON") from error
         if not isinstance(answer, dict):
             raise AiAnswerUnreadable("the assistant's answer wasn't an object")
-        return Reply(answer, _usage(body))
+        return Reply(answer, _usage(body), trace)

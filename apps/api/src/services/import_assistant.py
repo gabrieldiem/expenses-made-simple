@@ -10,6 +10,7 @@ in memory; it is never stored or logged.
 import json
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import datetime
 from logging import Logger
 from typing import Any
 from uuid import UUID, uuid4
@@ -29,6 +30,7 @@ from services.errors import (
 from services.import_edits import ImportEditor
 from services.import_reader import FAILURE_CODES
 from services.import_types import ImportRow
+from services.inference import inference_of
 from services.payment_method_service import KINDS
 from services.pending_imports import PendingImport
 from services.prompt_service import PromptService
@@ -71,6 +73,7 @@ class AssistantParts:
     prompts: PromptService
     usage: UsageService
     logger: Logger
+    now: Callable[[], datetime]
 
 
 class ImportAssistant:
@@ -106,7 +109,10 @@ class ImportAssistant:
         turns = _history(item, _context(item, facts))
         reply = await setup.gateway.assist(setup.merchant, system, turns, assistant_schema())
         cost = await self._parts.usage.record(user, "assistant", setup, reply.usage)
-        item.count(reply.usage, cost)
+        outcome = (reply.usage, reply.trace, cost)
+        item.log(
+            inference_of("assistant", setup.merchant, setup.key_source, outcome, self._parts.now())
+        )
         message, proposal = self._proposal(reply.value, item, facts)
         raw = json.dumps(reply.value, ensure_ascii=False)
         item.assistant.turns.append(Turn("assistant", message, proposal, raw))

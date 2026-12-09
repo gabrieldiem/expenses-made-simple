@@ -12,6 +12,7 @@ sent or received is logged: the SDK's and the HTTP client's loggers are pinned t
 
 import base64
 import json
+import time
 from collections.abc import Awaitable, Callable
 from logging import Logger
 from typing import Any, TypeVar
@@ -24,7 +25,8 @@ import google.auth
 from google.auth.exceptions import DefaultCredentialsError, GoogleAuthError
 
 from clients.bedrock_retention import BedrockRetentionGuard
-from services.ai_types import AiCall, ChatTurn, Document, MerchantGuess, Reply, Usage
+from services.ai_trace import redacted
+from services.ai_types import AiCall, ChatTurn, Document, MerchantGuess, Reply, Trace, Usage
 from services.errors import (
     AiAnswerUnreadable,
     AiBusy,
@@ -68,6 +70,26 @@ def _usage(message: Any) -> Usage:
         getattr(usage, "cache_creation_input_tokens", 0) or 0
     )
     return Usage(input_tokens=usage.input_tokens + cached, output_tokens=usage.output_tokens)
+
+
+# What came back, the body that was sent, and how long it took in milliseconds.
+_Sent = tuple[Any, dict[str, Any], int]
+
+
+def _trace(sent: _Sent) -> Trace:
+    """The request and the raw answer, for the nerd view."""
+    message, body, duration_ms = sent
+    usage = message.usage
+    return Trace(
+        request=redacted(body),
+        response="".join(block.text for block in message.content if block.type == "text"),
+        stop_reason=str(message.stop_reason or ""),
+        request_id=str(getattr(message, "_request_id", None) or message.id),
+        model=str(message.model),
+        cached_tokens=(getattr(usage, "cache_read_input_tokens", 0) or 0)
+        + (getattr(usage, "cache_creation_input_tokens", 0) or 0),
+        duration_ms=duration_ms,
+    )
 
 
 _CHECK_PROMPT = "Reply with OK."
@@ -176,16 +198,18 @@ class AnthropicGateway:
         system: str,
         messages: list[Any],
         output_format: dict[str, Any] | None = None,
-    ) -> Any:
-        output_config: Any = {"effort": call.effort, **(output_format or {})}
+    ) -> _Sent:
+        body: dict[str, Any] = {
+            "model": call.model,
+            "max_tokens": call.max_tokens,
+            "system": system,
+            "messages": messages,
+            "output_config": {"effort": call.effort, **(output_format or {})},
+        }
+        started = time.perf_counter()
         async with self._client(call) as client:
-            return await client.messages.create(
-                model=call.model,
-                max_tokens=call.max_tokens,
-                system=system,
-                messages=messages,
-                output_config=output_config,
-            )
+            message = await client.messages.create(**body)
+        return message, body, int((time.perf_counter() - started) * 1000)
 
     async def check(self, call: AiCall) -> None:
         """Whether the key can use the model, without sending any of the person's data. Anthropic
@@ -210,12 +234,13 @@ class AnthropicGateway:
         """The statement as a markdown table, exactly as the model wrote it."""
         await self._ensure_no_retention(call)
         content = [_source_block(source), {"type": "text", "text": _READ_INSTRUCTION}]
-        message = await self._guarded(
+        sent = await self._guarded(
             lambda: self._create(call, system, [{"role": "user", "content": content}])
         )
+        message = sent[0]
         if message.stop_reason == "max_tokens":
             self._logger.warning("A statement didn't fit in %d output tokens", call.max_tokens)
-        return Reply(_text_of(message), _usage(message))
+        return Reply(_text_of(message), _usage(message), _trace(sent))
 
     async def guess_merchants(
         self, call: AiCall, system: str, descriptors: list[str], categories: list[str]
@@ -225,7 +250,7 @@ class AnthropicGateway:
         output_format = {
             "format": {"type": "json_schema", "schema": merchant_guess_schema(categories)}
         }
-        message = await self._guarded(
+        sent = await self._guarded(
             lambda: self._create(
                 call,
                 system,
@@ -233,12 +258,13 @@ class AnthropicGateway:
                 output_format,
             )
         )
+        message = sent[0]
         try:
             data = json.loads(_text_of(message))
             guesses = [MerchantGuess(**item) for item in data["guesses"]]
         except (ValueError, KeyError, TypeError) as error:
             raise StatementUnreadable("the merchant guesses weren't valid JSON") from error
-        return Reply(guesses, _usage(message))
+        return Reply(guesses, _usage(message), _trace(sent))
 
     async def assist(
         self, call: AiCall, system: str, turns: list[ChatTurn], schema: dict[str, Any]
@@ -250,11 +276,12 @@ class AnthropicGateway:
             for t in turns
         ]
         output_format = {"format": {"type": "json_schema", "schema": schema}}
-        message = await self._guarded(lambda: self._create(call, system, messages, output_format))
+        sent = await self._guarded(lambda: self._create(call, system, messages, output_format))
+        message = sent[0]
         try:
             answer = json.loads(_text_of(message))
         except ValueError as error:
             raise AiAnswerUnreadable("the assistant's answer wasn't JSON") from error
         if not isinstance(answer, dict):
             raise AiAnswerUnreadable("the assistant's answer wasn't an object")
-        return Reply(answer, _usage(message))
+        return Reply(answer, _usage(message), _trace(sent))
