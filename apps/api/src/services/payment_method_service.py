@@ -26,13 +26,18 @@ class PaymentMethodService:
             raise PaymentMethodNameTaken(name)
         return await self._repository.add(PaymentMethod(user_id=user.id, name=name, kind=kind))
 
-    async def rename(self, user: User, method_id: uuid.UUID, name: str) -> PaymentMethod:
-        """Change the name."""
+    async def change(
+        self, user: User, method_id: uuid.UUID, name: str | None, kind: str | None
+    ) -> PaymentMethod:
+        """Change the name, the kind, or both. Purchases follow: they point at the method."""
         method = await self._get(user, method_id)
-        other = await self._repository.get_by_name(user.id, name)
-        if other is not None and other.id != method.id:
-            raise PaymentMethodNameTaken(name)
-        method.name = name
+        if name is not None:
+            other = await self._repository.get_by_name(user.id, name)
+            if other is not None and other.id != method.id:
+                raise PaymentMethodNameTaken(name)
+            method.name = name
+        if kind is not None:
+            method.kind = kind
         return await self._repository.save(method)
 
     async def remove(self, user: User, method_id: uuid.UUID) -> None:
