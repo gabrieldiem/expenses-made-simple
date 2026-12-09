@@ -253,6 +253,12 @@ export const es: Messages = {
   imp_add: 'Agregar a mis gastos',
   imp_discard: 'Descartar',
   imp_added_title: '{count} compras agregadas',
+  imp_seen_content:
+    'Este resumen parece ya cargado: {count} de sus compras ya están registradas, marcadas como “Ya cargada” y quedan afuera.',
+  imp_seen_pending:
+    'Ya estás revisando este mismo archivo ({name}) en otra importación. Agregá una y descartá la otra.',
+  imp_added_already:
+    '{count} compras agregadas · {already} ya estaban registradas y quedaron afuera',
   imp_added_review: '{count} comercios necesitan que los mires. El resto se reconoció.',
   imp_added_known: 'Se reconocieron todos los comercios.',
   imp_see_overview: 'Ver el resumen',

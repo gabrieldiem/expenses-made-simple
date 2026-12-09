@@ -349,7 +349,7 @@ export function useAddImport() {
       paymentMethodId: string | null;
       categories: Record<number, string>;
     }) =>
-      apiRequest<{ added: number }>(`/imports/${id}/add`, {
+      apiRequest<{ added: number; already?: number }>(`/imports/${id}/add`, {
         method: 'POST',
         body: { skip, payment_method_id: paymentMethodId, categories },
       }),

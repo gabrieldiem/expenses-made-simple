@@ -194,9 +194,13 @@ export type StatementImport = {
   skipped: Record<string, number>;
   added_count: number;
   usage: TokenUsage;
+  /** This import may repeat another: most of its lines are on record already (content), or
+   * the same file waits in another import (pending). */
+  seen_before?: SeenBefore | null;
   created_at: string;
   finished_at: string | null;
 };
+export type SeenBefore = { kind: 'content' | 'pending'; file_name: string; lines: number };
 export type ImportSummary = {
   id: string;
   file_name: string;

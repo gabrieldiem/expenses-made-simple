@@ -534,6 +534,13 @@ function Rows({ item }: { item: StatementImport }) {
             <p className={ui.sub}>{t('imp_rows_sub')}</p>
           </div>
         </div>
+        {item.seen_before && (
+          <p className={styles.seen} role="status">
+            {item.seen_before.kind === 'pending'
+              ? t('imp_seen_pending', { name: item.seen_before.file_name })
+              : t('imp_seen_content', { count: item.seen_before.lines })}
+          </p>
+        )}
         {item.notice && (
           <p className={styles.notice} role="status">
             {t('imp_notice', { reason: t(codeMessageKey(item.notice)) })}
@@ -595,7 +602,11 @@ function Rows({ item }: { item: StatementImport }) {
                 {
                   onSuccess: (result) => {
                     dropFile(item.id);
-                    toast(t('imp_added_title', { count: result.added }));
+                    toast(
+                      result.already
+                        ? t('imp_added_already', { count: result.added, already: result.already })
+                        : t('imp_added_title', { count: result.added }),
+                    );
                   },
                 },
               )

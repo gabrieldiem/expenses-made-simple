@@ -244,6 +244,11 @@ export const en = {
   imp_add: 'Add to my spending',
   imp_discard: 'Discard',
   imp_added_title: '{count} purchases added',
+  imp_seen_content:
+    'This statement looks already added: {count} of its purchases are on record, marked “Already added” and left out.',
+  imp_seen_pending:
+    'You’re already reviewing this same file ({name}) in another import. Add one of them and discard the other.',
+  imp_added_already: '{count} purchases added · {already} were already on record and left out',
   imp_added_review: '{count} merchants could use your eye. Everything else was recognized.',
   imp_added_known: 'Every merchant was recognized.',
   imp_see_overview: 'See the overview',
