@@ -17,9 +17,11 @@ export type Me = {
   about: string;
   rate_kind: RateKind;
   number_format: NumberFormat;
+  /** Sees the backoffice (ADMIN_EMAILS on the server). */
+  is_admin?: boolean;
 };
 
-export type MeUpdate = Partial<Omit<Me, 'id' | 'email'>>;
+export type MeUpdate = Partial<Omit<Me, 'id' | 'email' | 'is_admin'>>;
 
 export type AuthOptions = { google: boolean; dev_login: boolean };
 export type DevLoginBody = { email: string; language?: Language; display_name?: string };
@@ -232,6 +234,56 @@ export type AiUsage = {
   main_currency: string;
   this_month_main: number | null;
   all_time_main: number | null;
+};
+/** One person (`label`: their email) or one key (`label`: its last four characters, empty for
+ * calls from before keys were told apart). */
+export type Spender = {
+  id: string;
+  label: string;
+  source: string;
+  people: number;
+  totals: UsageTotals;
+  this_month: UsageTotals;
+  last_call: string | null;
+};
+export type AdminCall = TokenUsage & {
+  at: string;
+  email: string;
+  model: string;
+  job: string;
+  key_source: string;
+  key_hint: string | null;
+};
+export type AdminUsage = {
+  accounts: number;
+  this_month: UsageTotals;
+  all_time: UsageTotals;
+  months: { month: string; totals: UsageTotals; by_job: Record<string, UsageTotals> }[];
+  by_job: Record<string, UsageTotals>;
+  by_model: Record<string, UsageTotals>;
+  people: Spender[];
+  keys: Spender[];
+  recent: AdminCall[];
+};
+/** One AI call made for an import, word for word (the nerd view). `request` is the body as
+ * sent, with files left out; `request` and `response` are null when the provider gave no trace. */
+export type Inference = {
+  job: string;
+  model: string;
+  answered_by: string | null;
+  effort: string;
+  max_tokens: number;
+  key_source: string;
+  at: string;
+  duration_ms: number | null;
+  input_tokens: number;
+  output_tokens: number;
+  cached_tokens: number | null;
+  cost_usd: string;
+  stop_reason: string | null;
+  request_id: string | null;
+  request: Record<string, unknown> | null;
+  response: string | null;
 };
 export type PromptKind = 'reading' | 'merchant' | 'assistant';
 export type Prompt = {

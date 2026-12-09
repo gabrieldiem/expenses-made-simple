@@ -67,7 +67,7 @@ async def test_text_from_a_statement_goes_as_a_plain_text_document_with_low_effo
 
 async def test_a_scan_goes_inline_never_through_the_files_api():
     seen: list[httpx2.Request] = []
-    await _gateway(200, _message("| Date |"), seen).read_statement(
+    reply = await _gateway(200, _message("| Date |"), seen).read_statement(
         HAIKU, Document(b"%PDF", "application/pdf"), "Copy it."
     )
     block = _body(seen)["messages"][0]["content"][0]
@@ -76,6 +76,14 @@ async def test_a_scan_goes_inline_never_through_the_files_api():
         "source": {"type": "base64", "media_type": "application/pdf", "data": "JVBERg=="},
     }
     assert all("/files" not in str(r.url) for r in seen)
+    # The nerd view gets the request as sent and the raw answer, never the file or the key.
+    trace = reply.trace
+    assert trace is not None and (trace.response, trace.stop_reason) == ("| Date |", "end_turn")
+    assert trace.request["system"] == "Copy it." and "JVBERg==" not in json.dumps(trace.request)
+    assert trace.request["messages"][0]["content"][0]["source"]["data"] == (
+        "[4 bytes of the file, not shown]"
+    )
+    assert "sk-ant-test" not in json.dumps(trace.request)
 
 
 async def test_guesses_come_back_structured_with_the_categories_as_an_enum():

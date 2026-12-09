@@ -2,7 +2,7 @@
 
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from db.tables.user import User
@@ -27,6 +27,12 @@ class UserRepository:
         """The account linked to this Google id, if any."""
         result = await self._session.execute(select(User).where(User.google_sub == google_sub))
         return result.scalar_one_or_none()
+
+    async def count(self) -> int:
+        """How many accounts there are."""
+        return int(
+            (await self._session.execute(select(func.count()).select_from(User))).scalar_one()
+        )
 
     async def add(self, user: User) -> User:
         """Insert a user and flush so its id is assigned."""

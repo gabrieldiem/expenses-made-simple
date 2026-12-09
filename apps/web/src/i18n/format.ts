@@ -36,6 +36,20 @@ export function formatMoney(
   return `${symbol} ${value}`;
 }
 
+/** An AI cost in US dollars, as the api sends it (`0.00420000`) → `0,0042`: tiny amounts keep up
+ * to four decimals so they don't read as 0. */
+export function usdAmount(text: string, numbers: NumberFormat): string {
+  return new Intl.NumberFormat(numbers, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 4,
+  }).format(Number(text));
+}
+
+/** `US$ 0,0042`. */
+export function formatUsdCost(text: string, numbers: NumberFormat): string {
+  return `US$ ${usdAmount(text, numbers)}`;
+}
+
 /** Parse what someone typed as an amount into minor units: `12.500`, `12.500,50`, `42.99`. A
  * lone separator with one or two digits after it is the decimal one; in the profile's own
  * decimal separator (`,` for es-AR) it is decimal whatever follows, unless it repeats. */

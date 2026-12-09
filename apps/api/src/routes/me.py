@@ -26,9 +26,11 @@ router = APIRouter(prefix="/me", tags=["Me"])
 
 
 @router.get("", response_model=MeResponse, responses=error_responses(401))
-async def get_me(user: User = Depends(get_current_user)) -> MeResponse:
-    """Who is signed in."""
-    return to_me(user)
+async def get_me(
+    user: User = Depends(get_current_user), settings: Settings = Depends(get_settings)
+) -> MeResponse:
+    """Who is signed in, and whether they see the backoffice."""
+    return to_me(user, settings.is_admin(user.email))
 
 
 @router.patch("", response_model=MeResponse, responses=error_responses(401, 422))
@@ -36,10 +38,12 @@ async def update_me(
     body: UpdateMeRequest,
     user: User = Depends(get_current_user),
     profiles: ProfileService = Depends(get_profile_service),
+    settings: Settings = Depends(get_settings),
 ) -> MeResponse:
     """Change the profile. Everything but the language feeds the AI prompts."""
     changes = ProfileChanges(**body.model_dump(exclude_unset=True))
-    return to_me(await profiles.update(user, changes))
+    updated = await profiles.update(user, changes)
+    return to_me(updated, settings.is_admin(updated.email))
 
 
 @router.delete("", status_code=status.HTTP_204_NO_CONTENT, responses=error_responses(401, 422))

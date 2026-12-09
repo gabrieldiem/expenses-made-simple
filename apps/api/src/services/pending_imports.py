@@ -20,6 +20,7 @@ from services.ai_types import Usage
 from services.assistant_types import Conversation
 from services.errors import TooManyImports
 from services.import_types import ImportRow
+from services.inference import Inference
 
 READING = ("reading", "matching")
 
@@ -54,6 +55,8 @@ class PendingImport:
     input_tokens: int = 0
     output_tokens: int = 0
     cost_usd: Decimal = Decimal(0)
+    # Every AI call made for it, for the nerd view.
+    inferences: list[Inference] = field(default_factory=list)
 
     def count(self, usage: Usage, cost: Decimal) -> None:
         """Add one AI call's tokens and cost."""
@@ -61,10 +64,16 @@ class PendingImport:
         self.output_tokens += usage.output_tokens
         self.cost_usd += cost
 
+    def log(self, inference: Inference) -> None:
+        """Count one AI call and keep it for the nerd view."""
+        self.count(inference.usage, inference.cost_usd)
+        self.inferences.append(inference)
+
     def forget_content(self) -> None:
         """Drop what was read: once added or discarded, only the counts stay."""
         self.markdown, self.rows, self.card = "", [], ""
         self.assistant = Conversation()
+        self.inferences = []
 
 
 class PendingImports:

@@ -27,6 +27,8 @@ class MeResponse(BaseModel):
     about: str
     rate_kind: RateKind
     number_format: NumberFormat
+    # Whether they see the backoffice (ADMIN_EMAILS).
+    is_admin: bool = False
 
 
 class UpdateMeRequest(BaseModel):

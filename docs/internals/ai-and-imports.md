@@ -30,6 +30,16 @@ Traps:
 - Logs say how many actions were dropped and their types, never their values: those can be the person's words.
 - The web describes actions from their type and values with its own copy; only the message, the questions and each `why` are the model's prose.
 
+## The nerd view
+
+Every gateway method returns a `Trace` with its `Reply`: the request body as the client built it and the model's raw text, plus stop reason, request id, the model that answered, cached tokens and time. The reader and the assistant keep one `Inference` per call on the pending import, and `GET /api/imports/{id}/inferences` returns them to its owner.
+
+Traps:
+
+- The trace is built from the body the client really sent, so it can't drift from the request. `services/ai_trace.redacted` swaps inline files (a base64 `data` block, a `data:` URL) for their size; text pulled out of a PDF stays, since that's what the model read. The key travels in a header and never appears in a body.
+- Traces hold the person's prompts and statement lines, so they follow the same rule as everything else on a pending import: memory only, gone on add or discard, never logged. Don't copy them into `ai_usage` or a log line.
+- A gateway may return no trace; the web says so instead of showing an empty prompt.
+
 ## Background reading
 
 Reading a statement takes from a few seconds to a minute, longer than a request should hold a connection (and nginx's 30 s proxy timeout). The upload stores the file in the import row and answers 202; `ImportJobs.read` runs after the response in a session of its own and moves the import through `reading → matching → ready` (or `failed` with a code). The web polls `GET /api/imports/{id}` every 1.2 s while it's reading.

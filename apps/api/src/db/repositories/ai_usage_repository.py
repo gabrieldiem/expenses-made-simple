@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from db.tables.ai_usage import AiUsage
+from db.tables.user import User
 
 
 class AiUsageRepository:
@@ -28,3 +29,13 @@ class AiUsageRepository:
             query = query.where(AiUsage.created_at >= moment)
         result = await self._session.execute(query.order_by(AiUsage.created_at))
         return list(result.scalars())
+
+    async def everyone(self) -> list[tuple[AiUsage, str]]:
+        """Every call on the server with the email of whoever made it, oldest first. For the
+        backoffice only."""
+        result = await self._session.execute(
+            select(AiUsage, User.email)
+            .join(User, User.id == AiUsage.user_id)
+            .order_by(AiUsage.created_at)
+        )
+        return list(result.tuples())

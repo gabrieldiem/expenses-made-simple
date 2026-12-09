@@ -30,6 +30,8 @@ Use these names in code (tables, classes, endpoints), API fields and UI copy. Ad
 | Assistant | The AI on the review screen that proposes changes and asks; it never changes anything itself | `ImportAssistant` |
 | Proposal / action | What one assistant answer proposes / one change in it, applied only when the person keeps it | `Proposal`, `ProposedAction` |
 | Payment method | A card, account or cash | `payment_method` |
+| Nerd view | Every AI call of a pending import, word for word, on its review screen | `Inference`, `Trace` |
+| Backoffice | What the AI cost the whole server, for the emails in `ADMIN_EMAILS` | `admin` |
 | Recurring charge | A merchant that charges every month on about the same day | `recurring` |
 | Fixed / everyday | Purchases from recurring merchants / all the others | `fixed` |
 | Insight | A sentence on the overview, as an i18n key with variables | `insight` |

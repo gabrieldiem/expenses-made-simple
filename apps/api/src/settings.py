@@ -70,6 +70,8 @@ class Settings:
     dev_login_enabled: bool = False
     # Who may create an account. Empty: anyone who can sign in with Google.
     allowed_emails: frozenset[str] = frozenset()
+    # Who sees the backoffice: every account's AI spend. Nobody when empty.
+    admin_emails: frozenset[str] = frozenset()
     # A server-wide key for people who haven't saved their own, and whether the operator says
     # its organization has Zero Data Retention.
     anthropic_api_key: str = ""
@@ -223,6 +225,7 @@ class Settings:
         self.google_client_secret = os.getenv("GOOGLE_CLIENT_SECRET", self.google_client_secret)
         self.dev_login_enabled = self._env_bool("DEV_LOGIN_ENABLED", self.dev_login_enabled)
         self.allowed_emails = self._env_set("ALLOWED_EMAILS")
+        self.admin_emails = self._env_set("ADMIN_EMAILS")
         self.anthropic_api_key = os.getenv("ANTHROPIC_API_KEY", self.anthropic_api_key).strip()
         self.anthropic_key_has_zdr = self._env_bool(
             "ANTHROPIC_KEY_HAS_ZDR", self.anthropic_key_has_zdr
@@ -318,6 +321,10 @@ class Settings:
     def may_sign_up(self, email: str) -> bool:
         """Whether this email may create an account here."""
         return not self.allowed_emails or email.lower() in self.allowed_emails
+
+    def is_admin(self, email: str) -> bool:
+        """Whether this account sees the backoffice."""
+        return email.lower() in self.admin_emails
 
     @property
     def google_enabled(self) -> bool:
