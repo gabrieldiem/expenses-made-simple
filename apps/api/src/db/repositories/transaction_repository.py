@@ -3,7 +3,7 @@
 import uuid
 from datetime import date
 
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from db.tables.merchant import Merchant
@@ -72,6 +72,28 @@ class TransactionRepository:
         """Flush changes."""
         await self._session.flush()
         return transaction
+
+    async def many(
+        self, user_id: uuid.UUID, ids: list[uuid.UUID]
+    ) -> list[tuple[Transaction, Merchant]]:
+        """Theirs among these ids, each with its merchant. Someone else's are left out."""
+        result = await self._session.execute(
+            select(Transaction, Merchant)
+            .join(Merchant, Merchant.id == Transaction.merchant_id)
+            .where(Transaction.user_id == user_id, Transaction.id.in_(ids))
+        )
+        return [(row[0], row[1]) for row in result.all()]
+
+    async def flush(self) -> None:
+        """Write pending changes to loaded purchases."""
+        await self._session.flush()
+
+    async def delete_many(self, user_id: uuid.UUID, ids: list[uuid.UUID]) -> int:
+        """Remove theirs among these ids; how many went."""
+        result = await self._session.execute(
+            delete(Transaction).where(Transaction.user_id == user_id, Transaction.id.in_(ids))
+        )
+        return int(result.rowcount)  # type: ignore[attr-defined]
 
     async def delete(self, transaction: Transaction) -> None:
         """Remove it."""

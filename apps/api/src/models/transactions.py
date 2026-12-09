@@ -40,9 +40,9 @@ class TransactionResponse(BaseModel):
 
 
 class TransactionListResponse(BaseModel):
-    """One month of purchases, newest first."""
+    """One month of purchases (`month` null: every month), newest first."""
 
-    month: Month
+    month: Month | None
     currency: str
     total: int
     items: list[TransactionResponse]
@@ -80,3 +80,33 @@ class PatchTransactionRequest(BaseModel):
     category: str | None = None
     payment_method_id: str | None = None
     note: Note | None = None
+
+
+TransactionIds = Annotated[list[str], Field(min_length=1, max_length=5000)]
+
+
+class BulkChangeRequest(BaseModel):
+    """Set the same thing on many purchases: a category, a payment method (null removes it),
+    or both. Leave a field out to keep each purchase's own."""
+
+    ids: TransactionIds
+    category: str | None = None
+    payment_method_id: str | None = None
+
+    @model_validator(mode="after")
+    def _something(self) -> "BulkChangeRequest":
+        if self.category is None and "payment_method_id" not in self.model_fields_set:
+            raise ValueError("give a category, a payment_method_id, or both")
+        return self
+
+
+class BulkDeleteRequest(BaseModel):
+    """The purchases to delete."""
+
+    ids: TransactionIds
+
+
+class BulkResponse(BaseModel):
+    """How many purchases changed or went."""
+
+    count: int
