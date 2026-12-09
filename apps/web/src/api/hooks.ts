@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tansta
 import { ApiError, apiRequest } from './client';
 import type {
   AdminUsage,
+  Inference,
   AiChoices,
   AiSettings,
   AiUsage,
@@ -299,6 +300,15 @@ export function useImports() {
 const STILL_READING = ['reading', 'matching'];
 
 /** One import, polled every 1.2 s while it's being read. */
+/** The nerd view of an import. `calls` changes whenever a call is added (its tokens so far), so
+ * the list follows the assistant without polling. */
+export function useImportInferences(id: string, calls: number) {
+  return useQuery({
+    queryKey: ['imports', id, 'inferences', calls],
+    queryFn: ({ signal }) => apiRequest<Inference[]>(`/imports/${id}/inferences`, { signal }),
+  });
+}
+
 export function useImport(id: string | null) {
   return useQuery({
     queryKey: ['imports', id],

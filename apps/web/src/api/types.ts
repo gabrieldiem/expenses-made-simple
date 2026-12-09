@@ -265,6 +265,26 @@ export type AdminUsage = {
   keys: Spender[];
   recent: AdminCall[];
 };
+/** One AI call made for an import, word for word (the nerd view). `request` is the body as
+ * sent, with files left out; `request` and `response` are null when the provider gave no trace. */
+export type Inference = {
+  job: string;
+  model: string;
+  answered_by: string | null;
+  effort: string;
+  max_tokens: number;
+  key_source: string;
+  at: string;
+  duration_ms: number | null;
+  input_tokens: number;
+  output_tokens: number;
+  cached_tokens: number | null;
+  cost_usd: string;
+  stop_reason: string | null;
+  request_id: string | null;
+  request: Record<string, unknown> | null;
+  response: string | null;
+};
 export type PromptKind = 'reading' | 'merchant' | 'assistant';
 export type Prompt = {
   kind: PromptKind;

@@ -337,6 +337,51 @@ describe('the AI assistant', () => {
   });
 });
 
+describe('the nerd view', () => {
+  it('shows each AI call with its system prompt and raw answer, on request', async () => {
+    mockApi({
+      ...BASE,
+      'GET /api/imports/i1': [200, anImport({})],
+      'GET /api/imports/i1/inferences': [
+        200,
+        [
+          {
+            job: 'reading',
+            model: 'moonshotai.kimi-k2.5',
+            answered_by: 'moonshotai.kimi-k2.5',
+            effort: 'low',
+            max_tokens: 16000,
+            key_source: 'server',
+            at: '2026-12-08T10:00:05Z',
+            duration_ms: 4210,
+            input_tokens: 12000,
+            output_tokens: 800,
+            cached_tokens: 0,
+            cost_usd: '0.00160000',
+            stop_reason: 'stop',
+            request_id: 'chatcmpl-1',
+            request: {
+              model: 'moonshotai.kimi-k2.5',
+              messages: [
+                { role: 'system', content: 'You copy the transactions on card statements.' },
+                { role: 'user', content: [{ type: 'text', text: 'Copy every charge.' }] },
+              ],
+            },
+            response: '| Date | Description | Cur | Amount | Kind |',
+          },
+        ],
+      ],
+    });
+    renderApp('/import?id=i1');
+    expect(screen.queryByText('Raw answer')).not.toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('button', { name: 'Nerd view' }));
+    expect(await screen.findByText('1. Reading statements')).toBeInTheDocument();
+    expect(screen.getByText('You copy the transactions on card statements.')).toBeInTheDocument();
+    expect(screen.getByText('| Date | Description | Cur | Amount | Kind |')).toBeVisible();
+    expect(screen.getByText('chatcmpl-1')).toBeInTheDocument();
+  });
+});
+
 describe('merchant memory', () => {
   it('confirms a guess with the name and category chosen', async () => {
     const waiting = {
