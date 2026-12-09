@@ -505,6 +505,8 @@ export const en = {
   set_cards_sub: 'What you pay with, for the By card chart.',
   set_cards_name: 'Name',
   set_cards_add: 'Add',
+  set_cards_rename: 'Rename {name}',
+  set_cards_kind: 'What {name} is',
   kind_card: 'Card',
   kind_account: 'Account',
   kind_cash: 'Cash',

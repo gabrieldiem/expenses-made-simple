@@ -32,6 +32,7 @@ Product or technical decisions that are still open. If one blocks work, pick the
 - [ ] `EXPENSESMA-18` **Imports lost on a worker crash** (api, S): background reading runs in the uvicorn process. A crash mid-read leaves the import in `reading` until cleanup. Mark imports stuck in reading for over 10 minutes as failed on startup. _Added 2026-12-08_
 - [ ] `EXPENSESMA-19` **The overview reads every purchase in the window** (api, S): fine for a household, but it loads up to twelve months of rows per request. Aggregate in SQL if it ever gets slow (measure first). _Added 2026-12-08_
 - [ ] `EXPENSESMA-23` **Settings usage leaves out the assistant** (web, S): Settings → AI usage lists the cost by job for reading and merchants only (`SettingsPage.tsx`, UsageCard), so the assistant's cost is in the totals but not in the list. Add its row (`usage_job_assistant` exists). _Added 2026-12-08_
+- [ ] `EXPENSESMA-25` **Deleting a payment method has no way back** (web, S): in Settings → Cards and accounts the × deletes at once and its purchases lose their payment method, with no confirm or undo. Categories ask twice (`OwnCategoryRow`); do the same in `PaymentMethodRow` (`SettingsPage.tsx`). _Added 2026-12-08_
 
 ## Done
 

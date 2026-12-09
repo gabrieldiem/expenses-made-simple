@@ -111,6 +111,10 @@
   animation: rise 0.4s var(--ease) both;
 }
 
+.centered {
+  align-items: center;
+}
+
 .rule span {
   flex: 1;
 }
@@ -355,7 +359,19 @@
   border-radius: 6px;
 }
 
+.inlineKind {
+  flex: none;
+  padding: 2px 4px;
+  font: inherit;
+  color: var(--ink-2);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+}
+
 .inlineName:hover,
-.inlineName:focus {
+.inlineName:focus,
+.inlineKind:hover,
+.inlineKind:focus {
   border-color: var(--border);
 }

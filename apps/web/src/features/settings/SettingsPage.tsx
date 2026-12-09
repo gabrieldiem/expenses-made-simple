@@ -13,6 +13,7 @@ import {
   useCatalog,
   useCategories,
   useChangeCategory,
+  useChangePaymentMethod,
   useCheckAi,
   useChooseAi,
   useDeleteMe,
@@ -36,6 +37,7 @@ import type {
   CategoryItem,
   Me,
   MeUpdate,
+  PaymentMethod,
   PromptKind,
   RateKind,
   UsageTotals,
@@ -704,6 +706,67 @@ function RulesCard() {
   );
 }
 
+const KINDS: PaymentMethod['kind'][] = ['card', 'account', 'cash'];
+
+function KindOptions() {
+  const { t } = useI18n();
+  return KINDS.map((kind) => (
+    <option key={kind} value={kind}>
+      {t(`kind_${kind}`)}
+    </option>
+  ));
+}
+
+/** One payment method: rename it (on leaving the field), change its kind, or delete it.
+ * Its purchases follow, since they point at it. */
+function PaymentMethodRow({ method, onRemove }: { method: PaymentMethod; onRemove: () => void }) {
+  const { t } = useI18n();
+  const change = useChangePaymentMethod();
+  const [name, setName] = useState(method.name);
+  return (
+    <>
+      <div className={cx(styles.rule, styles.centered)}>
+        <input
+          className={styles.inlineName}
+          value={name}
+          maxLength={40}
+          aria-label={t('set_cards_rename', { name: method.name })}
+          onChange={(event) => setName(event.target.value)}
+          onBlur={() => {
+            if (name.trim() && name.trim() !== method.name)
+              change.mutate(
+                { id: method.id, name: name.trim() },
+                { onError: () => setName(method.name) },
+              );
+            else setName(method.name);
+          }}
+        />
+        <select
+          className={styles.inlineKind}
+          value={method.kind}
+          aria-label={t('set_cards_kind', { name: method.name })}
+          onChange={(event) =>
+            change.mutate({ id: method.id, kind: event.target.value as PaymentMethod['kind'] })
+          }
+        >
+          <KindOptions />
+        </select>
+        <button
+          type="button"
+          className={styles.remove}
+          aria-label={`${t('remove')} ${method.name}`}
+          onClick={onRemove}
+        >
+          ×
+        </button>
+      </div>
+      {change.isError && (
+        <p className={cx(styles.status, styles.bad)}>{t(errorMessageKey(change.error))}</p>
+      )}
+    </>
+  );
+}
+
 function CardsCard() {
   const { t } = useI18n();
   const methods = usePaymentMethods().data ?? [];
@@ -715,19 +778,11 @@ function CardsCard() {
     <Section id="cards" title="set_cards" sub="set_cards_sub" index={5}>
       <div style={{ marginTop: 10 }}>
         {methods.map((m) => (
-          <div key={m.id} className={styles.rule}>
-            <span>
-              {m.name} <span className="muted">· {t(`kind_${m.kind}` as MessageKey)}</span>
-            </span>
-            <button
-              type="button"
-              className={styles.remove}
-              aria-label={`${t('remove')} ${m.name}`}
-              onClick={() => remove.mutate(m.id)}
-            >
-              ×
-            </button>
-          </div>
+          <PaymentMethodRow
+            key={`${m.id}-${m.name}`}
+            method={m}
+            onRemove={() => remove.mutate(m.id)}
+          />
         ))}
       </div>
       <form
@@ -755,9 +810,7 @@ function CardsCard() {
           aria-label={t('add_paid_with')}
           onChange={(event) => setKind(event.target.value as typeof kind)}
         >
-          <option value="card">{t('kind_card')}</option>
-          <option value="account">{t('kind_account')}</option>
-          <option value="cash">{t('kind_cash')}</option>
+          <KindOptions />
         </select>
         <Button type="submit" disabled={!name.trim()}>
           {t('set_cards_add')}

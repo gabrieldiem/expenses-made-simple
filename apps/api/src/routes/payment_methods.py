@@ -7,9 +7,9 @@ from dependencies import get_current_user, get_payment_method_service
 from models.errors import error_responses
 from models.mappers import to_payment_method
 from models.payment_methods import (
+    ChangePaymentMethodRequest,
     NewPaymentMethodRequest,
     PaymentMethodResponse,
-    RenamePaymentMethodRequest,
 )
 from routes.ids import require_id
 from services.errors import PaymentMethodNotFound
@@ -45,15 +45,15 @@ async def add_method(
 @router.patch(
     "/{method_id}", response_model=PaymentMethodResponse, responses=error_responses(401, 404, 409)
 )
-async def rename_method(
+async def change_method(
     method_id: str,
-    body: RenamePaymentMethodRequest,
+    body: ChangePaymentMethodRequest,
     user: User = Depends(get_current_user),
     methods: PaymentMethodService = Depends(get_payment_method_service),
 ) -> PaymentMethodResponse:
-    """Rename it."""
+    """Rename it, change its kind, or both."""
     found = require_id(method_id, PaymentMethodNotFound)
-    return to_payment_method(await methods.rename(user, found, body.name))
+    return to_payment_method(await methods.change(user, found, body.name, body.kind))
 
 
 @router.delete(

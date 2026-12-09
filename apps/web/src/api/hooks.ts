@@ -485,6 +485,20 @@ export function useAddPaymentMethod() {
   });
 }
 
+/** Rename one, change its kind, or both. Charts, purchases and the prompts name it. */
+export function useChangePaymentMethod() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...body }: { id: string; name?: string; kind?: PaymentMethod['kind'] }) =>
+      apiRequest<PaymentMethod>(`/payment-methods/${id}`, { method: 'PATCH', body }),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ['payment-methods'] });
+      void client.invalidateQueries({ queryKey: ['prompt'] });
+      invalidateSpending(client);
+    },
+  });
+}
+
 export function useRemovePaymentMethod() {
   const client = useQueryClient();
   return useMutation({
